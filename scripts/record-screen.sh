@@ -1,0 +1,896 @@
+#!/bin/bash
+set -o pipefail
+# record-screen.sh — Graba pantalla (+ audio opcional) y combina al terminar.
+# Uso: record-screen.sh [opciones] [DIR]
+#
+# Opciones generales:
+#   -o DIR                  Directorio salida (def: $XDG_VIDEOS/screenrecord)
+#   -na                     Sin audio de escritorio
+#   -mic [0-100]            Capturar micrófono (volumen opcional, def: 80)
+#   -mic-dev DEV            Device de micrófono (def: default)
+#   -high                   Modo HD: MKV + opus 160k (normal: MP4 + aac 192k)
+#
+# Codecs de audio:
+#   --codec-normal CODEC    Codec audio modo normal (def: aac)
+#   --codec-hd CODEC        Codec audio modo HD (def: libopus)
+#
+# Codecs de video:
+#   --video-codec-normal C  Codec video modo normal (def: h264_vaapi)
+#                           wf-recorder: h264_vaapi, hevc_vaapi, av1_vaapi, libx264, libx265
+#                           gpu-screen-recorder: auto, h264, hevc, av1, h264_nvidia, hevc_nvidia,
+#                             av1_nvidia, h264_vulkan, hevc_vulkan, av1_vulkan, vp8, vp9,
+#                             hevc_hdr, av1_hdr, hevc_10bit, av1_10bit
+#   --video-codec-hd C      Codec video modo HD (mismos valores que --video-codec-normal)
+#   --video-bitrate-hd N    Bitrate video HD en Mbps (def: 0 = automático)
+#
+# Backend de grabación:
+#   --recorder-normal NAME  Grabador para modo normal (def: wf-recorder)
+#   --recorder-hd NAME      Grabador para modo HD (def: gpu-screen-recorder)
+#                           Valores: wf-recorder, gpu-screen-recorder
+#
+# FPS:
+#   --fps-auto BOOL         Usar FPS del monitor (def: true)
+#   --fps-value N           FPS manual cuando fps-auto=false (def: 60)
+#
+# Audio:
+#   --audio-sink SINK       Sink PulseAudio escritorio (def: default)
+#   --audio-source SRC      Source PulseAudio micrófono (def: default)
+#
+#   -h|--help               Esta ayuda
+#
+# Señales:
+#   SIGUSR1  → toggle pausa/reanudar    (kill -USR1 $(cat "${XDG_RUNTIME_DIR:-/dev/shm}/rec-pid"))
+#   SIGTERM  → detener y guardar        (kill -TERM $(cat "${XDG_RUNTIME_DIR:-/dev/shm}/rec-pid"))
+# Auto-stop si espacio libre < 500MB.
+
+CACHE_DIR="${XDG_RUNTIME_DIR:-/dev/shm}"
+STATUS_FILE="$CACHE_DIR/rec-status"
+PID_FILE="$CACHE_DIR/rec-pid"
+mkdir -p "$CACHE_DIR"
+
+read_config_val() {
+    local key="$1"
+    local file="$HOME/.config/quickshell/config/recording.conf"
+    if [ -f "$file" ]; then
+        grep -E "^\s*${key}\s*=" "$file" | cut -d'=' -f2- | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//'
+    fi
+}
+
+write_config_val() {
+    local key="$1"
+    local val="$2"
+    local file="$HOME/.config/quickshell/config/recording.conf"
+    mkdir -p "$(dirname "$file")"
+    if [ ! -f "$file" ]; then
+        touch "$file"
+    fi
+    if grep -qE "^\s*${key}\s*=" "$file"; then
+        sed -i "s|^\s*${key}\s*=.*|${key} = ${val}|" "$file"
+    else
+        echo "${key} = ${val}" >> "$file"
+    fi
+}
+
+expand_path() {
+    local raw_path="$1"
+    if [[ "$raw_path" =~ ^\~(/.*)?$ ]]; then
+        raw_path="${HOME}${raw_path:1}"
+    fi
+    # Expandir variables conocidas sin eval (seguro contra inyección)
+    raw_path="${raw_path//\$HOME/$HOME}"
+    raw_path="${raw_path//\$USER/$USER}"
+    local vid_dir
+    vid_dir="$(xdg-user-dir VIDEOS 2>/dev/null || echo "$HOME/Videos")"
+    raw_path="${raw_path//\$XDG_VIDEOS_DIR/$vid_dir}"
+    raw_path="${raw_path//\$XDG_VIDEOS/$vid_dir}"
+    echo "$raw_path"
+}
+
+# --- Load Config Defaults ---
+VIDEOS_DIR="$(xdg-user-dir VIDEOS 2>/dev/null)"
+[ -z "$VIDEOS_DIR" ] && VIDEOS_DIR="$HOME/Videos"
+
+# Static configs always read
+CODEC_NORMAL=$(read_config_val "codecNormal")
+[ -z "$CODEC_NORMAL" ] && CODEC_NORMAL="aac"
+
+CODEC_HD=$(read_config_val "codecHd")
+[ -z "$CODEC_HD" ] && CODEC_HD="libopus"
+
+VIDEO_CODEC_NORMAL=$(read_config_val "videoCodecNormal")
+[ -z "$VIDEO_CODEC_NORMAL" ] && VIDEO_CODEC_NORMAL="h264_vaapi"
+
+VIDEO_CODEC_HD=$(read_config_val "videoCodecHd")
+[ -z "$VIDEO_CODEC_HD" ] && VIDEO_CODEC_HD="h264_vaapi"
+
+VIDEO_BITRATE_HD=$(read_config_val "videoBitrateHd")
+[ -z "$VIDEO_BITRATE_HD" ] && VIDEO_BITRATE_HD=0
+
+RECORDER_NORMAL=$(read_config_val "recorderNormal")
+[ -z "$RECORDER_NORMAL" ] && RECORDER_NORMAL="wf-recorder"
+
+RECORDER_HD=$(read_config_val "recorderHd")
+[ -z "$RECORDER_HD" ] && RECORDER_HD="gpu-screen-recorder"
+
+AUDIO_SINK=$(read_config_val "audioSink")
+[ -z "$AUDIO_SINK" ] && AUDIO_SINK="default"
+
+AUDIO_SOURCE=$(read_config_val "audioSource")
+[ -z "$AUDIO_SOURCE" ] && AUDIO_SOURCE="default"
+
+FPS_AUTO=$(read_config_val "fpsAuto")
+[ -z "$FPS_AUTO" ] && FPS_AUTO="true"
+
+FPS_VALUE=$(read_config_val "fpsValue")
+[ -z "$FPS_VALUE" ] && FPS_VALUE=60
+
+# Initialize toggles with script defaults
+HIGH=0
+NO_AUDIO=0
+USE_MIC=0
+OUTDIR="$VIDEOS_DIR/screenrecord"
+
+# If not run from interactive terminal OR run with no arguments, load toggles from config
+if [ ! -t 0 ] || [ $# -eq 0 ]; then
+    CFG_HIGH=$(read_config_val "highQuality")
+    [ "$CFG_HIGH" = "true" ] && HIGH=1
+    [ "$CFG_HIGH" = "false" ] && HIGH=0
+
+    CFG_NO_AUDIO=$(read_config_val "noAudio")
+    [ "$CFG_NO_AUDIO" = "true" ] && NO_AUDIO=1
+    [ "$CFG_NO_AUDIO" = "false" ] && NO_AUDIO=0
+
+    CFG_USE_MIC=$(read_config_val "useMic")
+    [ "$CFG_USE_MIC" = "true" ] && USE_MIC=1
+    [ "$CFG_USE_MIC" = "false" ] && USE_MIC=0
+
+    CFG_OUTDIR=$(read_config_val "outputDir")
+    [ -n "$CFG_OUTDIR" ] && OUTDIR="$CFG_OUTDIR"
+fi
+
+# Expand OUTDIR
+OUTDIR=$(expand_path "$OUTDIR")
+
+MIC_VOL=80
+MIC_DEV="$AUDIO_SOURCE"
+HIGH_VAL=""
+NO_AUDIO_VAL=""
+USE_MIC_VAL=""
+_POSITIONAL_DIR_SET=""
+MIN_FREE_KB=512000   # 500MB — safety margin antes de detener
+declare -a MIC_PREV
+WATCHER_PID=""
+NA_REASON=""
+MIC_REASON=""
+
+while [ $# -gt 0 ]; do
+    case "$1" in
+        -o)                 OUTDIR=$(expand_path "$2"); shift 2 ;;
+        -na)                NO_AUDIO=1; shift ;;
+        -mic)
+            USE_MIC=1
+            if [ $# -gt 1 ] && [[ $2 =~ ^[0-9]+$ ]] && [ "$2" -ge 0 ] && [ "$2" -le 100 ]; then
+                MIC_VOL="$2"; shift
+            fi
+            shift ;;
+        -mic-dev)           MIC_DEV="$2"; shift 2 ;;
+        -high)              HIGH=1; shift ;;
+        --codec-normal|-codec-normal) CODEC_NORMAL="$2"; shift 2 ;;
+        --codec-hd|-codec-hd)     CODEC_HD="$2"; shift 2 ;;
+        --video-codec-normal|-video-codec-normal) VIDEO_CODEC_NORMAL="$2"; shift 2 ;;
+        --video-codec-hd|-video-codec-hd)     VIDEO_CODEC_HD="$2"; shift 2 ;;
+        --video-bitrate-hd|-video-bitrate-hd) VIDEO_BITRATE_HD="$2"; shift 2 ;;
+        --audio-sink|-audio-sink)   AUDIO_SINK="$2"; shift 2 ;;
+        --audio-source|-audio-source) AUDIO_SOURCE="$2"; MIC_DEV="$2"; shift 2 ;;
+        --fps-auto|-fps-auto)       FPS_AUTO="$2"; shift 2 ;;
+        --fps-value|-fps-value)     FPS_VALUE="$2"; shift 2 ;;
+        --recorder-normal|-recorder-normal) RECORDER_NORMAL="$2"; shift 2 ;;
+        --recorder-hd|-recorder-hd)         RECORDER_HD="$2"; shift 2 ;;
+        -h|--help) sed -n '2,/^$/p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        *)
+            if [ -z "$_POSITIONAL_DIR_SET" ] && [[ ! "$1" =~ ^- ]] && [ -d "$(dirname "$1")" ]; then
+                OUTDIR=$(expand_path "$1"); _POSITIONAL_DIR_SET=1; shift
+            else
+                echo "Error: Argumento desconocido: $1"; exit 1
+            fi ;;
+    esac
+done
+
+# Guardar la configuración si NO se inició desde una consola (es decir, desde QML o record-toggle.sh por keybind)
+if [ ! -t 0 ]; then
+    write_config_val "highQuality" "$( [ "$HIGH" -eq 1 ] && echo "true" || echo "false" )"
+    write_config_val "noAudio" "$( [ "$NO_AUDIO" -eq 1 ] && echo "true" || echo "false" )"
+    write_config_val "useMic" "$( [ "$USE_MIC" -eq 1 ] && echo "true" || echo "false" )"
+fi
+
+
+# ── Helpers ──────────────────────────────────────────────────────────────────
+
+_detect_pm() {
+    command -v pacman  &>/dev/null && { echo pacman; return; }
+    command -v apt-get &>/dev/null && { echo apt;    return; }
+    command -v dnf     &>/dev/null && { echo dnf;    return; }
+    echo unknown
+}
+
+_pkg_for() {
+    case "$1:$2" in
+        wf-recorder:*)          echo "wf-recorder" ;;
+        gpu-screen-recorder:*)  echo "gpu-screen-recorder" ;;
+        ffmpeg:*|ffprobe:*)      echo "ffmpeg" ;;
+        arecord:*)     echo "alsa-utils" ;;
+        amixer:*)      echo "alsa-utils" ;;
+        pactl:pacman)  echo "libpulse" ;;
+        pactl:*)       echo "pulseaudio-utils" ;;
+        jq:*)          echo "jq" ;;
+        hyprctl:*)     echo "hyprland" ;;
+    esac
+}
+
+_install_pkg() {
+    local pkg="$1" pm has_tty=0 priv
+    pm=$(_detect_pm)
+    [ "$pm" = "unknown" ] && { echo "Error: No se encontró pacman/apt/dnf. Instalá '$pkg' manualmente."; return 1; }
+    { [ -t 0 ] || [ -t 1 ] || [ -t 2 ]; } && has_tty=1
+    [ "$has_tty" -eq 1 ] && priv="sudo" || priv="pkexec"
+    echo "Instalando '$pkg' con $pm (usando $priv)..."
+    case "$pm" in
+        pacman) $priv pacman -S --noconfirm "$pkg" ;;
+        apt)    $priv apt-get install -y "$pkg" ;;
+        dnf)    $priv dnf install -y "$pkg" ;;
+    esac
+}
+
+_ensure_cmd() {
+    local cmd="$1"
+    command -v "$cmd" &>/dev/null && return 0
+    echo "Warning: '$cmd' no encontrado."
+    local pm pkg
+    pm=$(_detect_pm)
+    pkg=$(_pkg_for "$cmd" "$pm")
+    [ -z "$pkg" ] && { echo "Error: No sé qué paquete contiene '$cmd'. Instalalo manualmente."; return 1; }
+    _install_pkg "$pkg" || return 1
+    command -v "$cmd" &>/dev/null || { echo "Error: '$cmd' sigue sin encontrarse tras la instalación."; return 1; }
+    echo "OK: '$cmd' instalado."
+}
+
+# Detecta render node VAAPI usable (fallback renderD128)
+_detect_vaapi_device() {
+    local d
+    for d in /dev/dri/renderD*; do
+        [ -e "$d" ] || continue
+        if command -v vainfo &>/dev/null; then
+            vainfo --display drm --device "$d" &>/dev/null && { echo "$d"; return; }
+        else
+            echo "$d"; return
+        fi
+    done
+    echo "/dev/dri/renderD128"
+}
+
+# Detecta si un codec VAAPI es realmente soportado por el hardware y driver
+_has_vaapi_codec() {
+    local codec="$1"
+    local dev
+    dev=$(_detect_vaapi_device)
+    ffmpeg -y -f lavfi -i color=c=black:s=192x192 -frames:v 1 -init_hw_device vaapi=va:"$dev" -filter_hw_device va -vf format=nv12,hwupload -c:v "$codec" -f null - &>/dev/null
+}
+
+# Sube el volumen de captura ALSA en cualquier tarjeta que lo tenga en 0%.
+# Guarda valor previo en MIC_PREV para restaurar al terminar.
+_fix_mic_volume() {
+    while IFS= read -r line; do
+        local card ctrl prev
+        card=$(echo "$line" | awk '{print $2}' | tr -d ':')
+        [ -z "$card" ] && continue
+        amixer -c "$card" scontents 2>/dev/null | grep -q "Capture.*\[0%\]" || continue
+        ctrl=$(amixer -c "$card" scontrols 2>/dev/null \
+               | grep -iE "mic|capture" | head -1 \
+               | sed "s/Simple mixer control '//;s/',.*//")
+        [ -z "$ctrl" ] && continue
+        prev=$(amixer -c "$card" sget "$ctrl" 2>/dev/null | grep -oE '[0-9]+%' | head -1)
+        MIC_PREV+=( "$card|$ctrl|$prev" )
+        amixer -c "$card" -q sset "$ctrl" "${MIC_VOL}%" cap 2>/dev/null
+        echo "Warning: Card $card: '$ctrl' estaba en 0% — subido a ${MIC_VOL}% (previo: $prev)"
+    done < <(arecord -l 2>/dev/null | grep '^card')
+}
+
+_restore_mic_volume() {
+    local entry card ctrl prev
+    for entry in "${MIC_PREV[@]}"; do
+        IFS='|' read -r card ctrl prev <<< "$entry"
+        [ -n "$prev" ] && amixer -c "$card" -q sset "$ctrl" "$prev" cap 2>/dev/null
+    done
+}
+
+# Watcher espacio libre: si baja de MIN_FREE_KB en OUTDIR, dispara TERM al script.
+_space_watcher() {
+    local parent="$1" dir="$2" free_kb
+    while kill -0 "$parent" 2>/dev/null; do
+        free_kb=$(df -kP "$dir" 2>/dev/null | awk 'NR==2{print $4}')
+        [ -z "$free_kb" ] && { sleep 2; continue; }
+        if [ "$free_kb" -lt "$MIN_FREE_KB" ]; then
+            echo "" >&2
+            echo "Warning: Espacio libre <$(( MIN_FREE_KB / 1024 ))MB — deteniendo grabación." >&2
+            kill -TERM "$parent" 2>/dev/null
+            return
+        fi
+        sleep 2
+    done
+}
+
+# ── Verificar dependencias ────────────────────────────────────────────────────
+if [ "$HIGH" -eq 1 ]; then
+    RECORDER="$RECORDER_HD"
+else
+    RECORDER="$RECORDER_NORMAL"
+fi
+
+for _cmd in "$RECORDER" ffmpeg ffprobe pactl jq hyprctl; do
+    _ensure_cmd "$_cmd" || exit 1
+done
+[ "$USE_MIC" -eq 1 ] && { _ensure_cmd arecord || exit 1; }
+unset _cmd
+
+
+TIMESTAMP="$(date +%Y-%m-%d_%H-%M-%S)"
+
+# Paths por segmento se generan en _seg_paths (soportan pausa/reanudar)
+VIDEO_TMP=""
+DESK_TMP=""
+MIC_TMP=""
+if [ "$HIGH" -eq 1 ]; then
+    AUDIO_CODEC="$CODEC_HD"
+    AUDIO_BITRATE="160k"
+    VIDEO_CODEC="$VIDEO_CODEC_HD"
+    BITRATE_PARAM=""
+    if [ "$RECORDER" != "gpu-screen-recorder" ] && [ -n "$VIDEO_BITRATE_HD" ] && [ "$VIDEO_BITRATE_HD" -gt 0 ] 2>/dev/null; then
+        BITRATE_PARAM="-p b=${VIDEO_BITRATE_HD}M"
+    fi
+else
+    AUDIO_CODEC="$CODEC_NORMAL"
+    AUDIO_BITRATE="192k"
+    VIDEO_CODEC="$VIDEO_CODEC_NORMAL"
+    BITRATE_PARAM=""
+fi
+
+# Determinar extensión de salida
+if [ "$RECORDER" = "gpu-screen-recorder" ]; then
+    # GSR: usar .mkv siempre (compatible con todos los codecs incl. VP8/VP9/HDR)
+    OUTPUT="$OUTDIR/$TIMESTAMP.mkv"
+elif [ "$HIGH" -eq 1 ]; then
+    OUTPUT="$OUTDIR/$TIMESTAMP.mkv"
+else
+    OUTPUT="$OUTDIR/$TIMESTAMP.mp4"
+fi
+
+# Resolver codec y audio para gpu-screen-recorder si aplica
+GSR_CODEC=""
+GSR_INTEGRATED_AUDIO=0
+GSR_AC="opus"
+if [ "$RECORDER" = "gpu-screen-recorder" ]; then
+    GSR_INTEGRATED_AUDIO=1
+    case "$VIDEO_CODEC" in
+        auto|h264|hevc|av1|vp8|vp9|hevc_hdr|av1_hdr|hevc_10bit|av1_10bit) GSR_CODEC="$VIDEO_CODEC" ;;
+        h264_nvidia|hevc_nvidia|av1_nvidia)   GSR_CODEC="$VIDEO_CODEC" ;;
+        h264_vulkan|hevc_vulkan|hevc_10bit_vulkan|av1_vulkan|av1_hdr_vulkan|av1_10bit_vulkan) GSR_CODEC="$VIDEO_CODEC" ;;
+        h264_vaapi|libx264) GSR_CODEC="h264" ;;
+        hevc_vaapi|libx265) GSR_CODEC="hevc" ;;
+        av1_vaapi)          GSR_CODEC="av1" ;;
+        *)                  GSR_CODEC="auto" ;;
+    esac
+    # Mapear codec de audio para GSR (-ac)
+    case "$AUDIO_CODEC" in
+        aac)          GSR_AC="aac" ;;
+        libopus|opus) GSR_AC="opus" ;;
+        flac)         GSR_AC="flac" ;;
+        *)            GSR_AC="opus" ;;
+    esac
+fi
+
+# Resolver/Mapear codec para wf-recorder si aplica
+if [ "$RECORDER" = "wf-recorder" ]; then
+    case "$VIDEO_CODEC" in
+        h264_vaapi|hevc_vaapi|av1_vaapi|libx264|libx265) ;;
+        h264|h264_nvidia|h264_vulkan|auto|vp8|vp9)
+            if _has_vaapi_codec "h264_vaapi"; then
+                VIDEO_CODEC="h264_vaapi"
+            else
+                VIDEO_CODEC="libx264"
+            fi
+            ;;
+        hevc|hevc_nvidia|hevc_vulkan|hevc_hdr|hevc_10bit)
+            if _has_vaapi_codec "hevc_vaapi"; then
+                VIDEO_CODEC="hevc_vaapi"
+            else
+                VIDEO_CODEC="libx265"
+            fi
+            ;;
+        av1|av1_nvidia|av1_vulkan|av1_hdr|av1_10bit)
+            if _has_vaapi_codec "av1_vaapi"; then
+                VIDEO_CODEC="av1_vaapi"
+            else
+                VIDEO_CODEC="h264_vaapi"
+            fi
+            ;;
+        *)
+            VIDEO_CODEC="libx264"
+            ;;
+    esac
+fi
+
+
+mkdir -p "$OUTDIR"
+
+echo $$ > "$PID_FILE"
+
+FREE_KB=$(df -kP "$OUTDIR" 2>/dev/null | awk 'NR==2{print $4}')
+FREE_MB=$(( ${FREE_KB:-0} / 1024 ))
+
+echo "Grabando video en: $OUTDIR"
+echo "Espacio libre: ${FREE_MB}MB (auto-stop <$(( MIN_FREE_KB / 1024 ))MB)"
+if [ "${FREE_KB:-0}" -lt "$MIN_FREE_KB" ]; then
+    echo "Error: Espacio libre insuficiente para grabar."
+    rm -f "$STATUS_FILE" "$PID_FILE"
+    exit 1
+fi
+# Flag para distinguir -na explícito vs fallback tras fallo
+NA_REASON="-na"
+[ "$NO_AUDIO" -eq 0 ] && NA_REASON=""
+
+# Abrir /dev/tty en fd 3 para leer espaciadora si hay terminal interactiva
+TTY_FD=""
+_TTY_SETTINGS=""
+if [ -t 0 ]; then
+    exec 3</dev/tty
+    TTY_FD=3
+    _TTY_SETTINGS=$(stty -g <&3 2>/dev/null)
+    stty -echo -icanon min 0 time 0 <&3 2>/dev/null
+fi
+
+exec </dev/null
+
+# ── Config video/audio fija (una vez) ──
+HYPRCTL_MONITORS="$(hyprctl monitors -j 2>/dev/null)"
+if [ "$FPS_AUTO" = "true" ]; then
+    HZ=$(echo "$HYPRCTL_MONITORS" | jq -r '.[] | select(.focused==true) | .refreshRate' 2>/dev/null)
+    if [ -n "$HZ" ] && [ "$HZ" != "null" ]; then
+        FPS=$(LC_NUMERIC=C printf "%.0f" "$HZ")
+    else
+        FPS=60
+    fi
+else
+    FPS="$FPS_VALUE"
+fi
+VAAPI_DEV=$(_detect_vaapi_device)
+echo "FPS grabación: $FPS — VAAPI: $VAAPI_DEV"
+
+# Cache de fuentes PulseAudio
+PACTL_SOURCES="$(pactl list short sources 2>/dev/null)"
+
+# Resolver monitor source PulseAudio (una vez — reutilizado en cada segmento)
+MONITOR=""
+if [ "$NO_AUDIO" -eq 0 ]; then
+    SINK="$AUDIO_SINK"
+    if [ "$SINK" = "default" ] || [ -z "$SINK" ]; then
+        SINK="$(pactl get-default-sink 2>/dev/null)"
+    fi
+    if [ -n "$SINK" ] && echo "$PACTL_SOURCES" | awk '{print $2}' | grep -Fxq "${SINK}.monitor"; then
+        MONITOR="${SINK}.monitor"
+    fi
+    if [ -z "$MONITOR" ]; then
+        echo "Warning: No se encontró monitor source válido; continúo sin audio de escritorio."
+        NO_AUDIO=1
+        NA_REASON="fallback: sin monitor source"
+    fi
+fi
+
+# Resolver mic source PulseAudio (evita problemas reapertura ALSA entre segs)
+MIC_SOURCE=""
+if [ "$USE_MIC" -eq 1 ]; then
+    if [ "$MIC_DEV" = "default" ]; then
+        MIC_SOURCE="$(pactl get-default-source 2>/dev/null)"
+    else
+        if echo "$PACTL_SOURCES" | awk '{print $2}' | grep -Fxq "$MIC_DEV"; then
+            MIC_SOURCE="$MIC_DEV"
+        fi
+    fi
+    if [ -z "$MIC_SOURCE" ] || ! echo "$PACTL_SOURCES" | awk '{print $2}' | grep -Fxq "$MIC_SOURCE"; then
+        echo "Warning: No se encontró mic source PulseAudio válido (MIC_DEV=$MIC_DEV); continúo sin -mic."
+        USE_MIC=0
+        MIC_REASON="fallback: sin mic source pulse"
+    fi
+fi
+
+# ── Estado segmentación (pausa/reanudar) ──
+STATE="recording"
+SEG=0
+STARTED_EPOCH=$(date +%s)
+PAUSED_ACC=0            # segundos pausados acumulados (cerrados)
+PAUSE_START=""          # epoch en que empezó la pausa actual
+PAUSE_REQUESTED=0       # flag atómico para SIGUSR1 (evita reentrancia)
+WF_PID=""; AUDIO_PID=""; MIC_PID=""
+declare -a VIDEO_PARTS DESK_PARTS MIC_PARTS
+
+_signal_pause() {
+    PAUSE_REQUESTED=1
+}
+
+_seg_paths() {
+    VIDEO_TMP="$OUTDIR/.tmp_vid_${TIMESTAMP}_${SEG}.mkv"
+    DESK_TMP="$OUTDIR/.tmp_desk_${TIMESTAMP}_${SEG}.wav"
+    MIC_TMP="$OUTDIR/.tmp_mic_${TIMESTAMP}_${SEG}.wav"
+}
+
+_write_status() {
+    local line="STATUS:$STATE:$(date +%s):na=$NO_AUDIO:mic=$USE_MIC:hq=$HIGH:seg=$SEG:started=$STARTED_EPOCH:paused_acc=$PAUSED_ACC"
+    [ -n "$PAUSE_START" ] && line="$line:paused_since=$PAUSE_START"
+    echo "$line" > "$STATUS_FILE"
+}
+
+_start_segment() {
+    _seg_paths
+    local MONITOR_NAME
+    MONITOR_NAME=$(echo "$HYPRCTL_MONITORS" | jq -r '.[] | select(.focused==true) | .name' 2>/dev/null)
+    [ -z "$MONITOR_NAME" ] && MONITOR_NAME="portal"
+
+    # Video y Audio (gpu-screen-recorder graba todo integrado)
+    if [ "$RECORDER" = "gpu-screen-recorder" ]; then
+        local gsr_audio_args=()
+        if [ "$NO_AUDIO" -eq 0 ] && [ -n "$MONITOR" ]; then
+            gsr_audio_args+=( -a "$MONITOR" )
+        fi
+        if [ "$USE_MIC" -eq 1 ] && [ -n "$MIC_SOURCE" ]; then
+            [ "$SEG" -eq 0 ] && _fix_mic_volume
+            gsr_audio_args+=( -a "$MIC_SOURCE" )
+        fi
+        if [ ${#gsr_audio_args[@]} -gt 0 ]; then
+            gsr_audio_args+=( -ac "$GSR_AC" )
+        fi
+
+        if [ "$HIGH" -eq 1 ] && [ -n "$VIDEO_BITRATE_HD" ] && [ "$VIDEO_BITRATE_HD" -gt 0 ] 2>/dev/null; then
+            gpu-screen-recorder -w "$MONITOR_NAME" -f "$FPS" -k "$GSR_CODEC" -b "${VIDEO_BITRATE_HD}M" "${gsr_audio_args[@]}" -o "$VIDEO_TMP" &>/dev/null &
+        else
+            gpu-screen-recorder -w "$MONITOR_NAME" -f "$FPS" -k "$GSR_CODEC" "${gsr_audio_args[@]}" -o "$VIDEO_TMP" &>/dev/null &
+        fi
+        WF_PID=$!
+        AUDIO_PID=""
+        MIC_PID=""
+    else
+        # wf-recorder: graba video + audio del escritorio si no_audio=0
+        local audio_arg=()
+        if [ "$NO_AUDIO" -eq 0 ] && [ -n "$MONITOR" ]; then
+            audio_arg=(-a "$MONITOR")
+        fi
+
+        local wfr_out_arg=()
+        if [ -n "$MONITOR_NAME" ] && [ "$MONITOR_NAME" != "portal" ]; then
+            wfr_out_arg=(-o "$MONITOR_NAME")
+        fi
+
+        if [ -n "$BITRATE_PARAM" ]; then
+            wf-recorder "${wfr_out_arg[@]}" "${audio_arg[@]}" -c "$VIDEO_CODEC" $BITRATE_PARAM -d "$VAAPI_DEV" -r "$FPS" -f "$VIDEO_TMP" &>/dev/null &
+        else
+            wf-recorder "${wfr_out_arg[@]}" "${audio_arg[@]}" -c "$VIDEO_CODEC" -d "$VAAPI_DEV" -r "$FPS" -f "$VIDEO_TMP" &>/dev/null &
+        fi
+        WF_PID=$!
+
+        # Audio escritorio (ahora integrado en wf-recorder, por lo que AUDIO_PID="" y DESK_TMP no se usa)
+        AUDIO_PID=""
+
+        # Micrófono
+        MIC_PID=""
+        if [ "$USE_MIC" -eq 1 ] && [ -n "$MIC_SOURCE" ]; then
+            [ "$SEG" -eq 0 ] && _fix_mic_volume
+            ffmpeg -nostdin -f pulse -use_wallclock_as_timestamps 1 -i "$MIC_SOURCE" \
+                   -c:a pcm_s16le "$MIC_TMP" -y </dev/null &>/dev/null &
+            MIC_PID=$!
+            sleep 0.3
+            if ! kill -0 "$MIC_PID" 2>/dev/null; then
+                MIC_PID=""
+                if [ "$SEG" -eq 0 ]; then
+                    echo "Warning: ffmpeg pulse no pudo abrir el micrófono ($MIC_SOURCE); continúo sin -mic."
+                    USE_MIC=0
+                    MIC_REASON="fallback: ffmpeg pulse no abrió"
+                fi
+            fi
+        fi
+    fi
+    STATE="recording"
+}
+
+_stop_segment() {
+    # gpu-screen-recorder requiere SIGINT para cerrar correctamente el archivo
+    if [ "$RECORDER" = "gpu-screen-recorder" ]; then
+        kill -INT $WF_PID 2>/dev/null
+    else
+        kill -TERM $WF_PID 2>/dev/null
+    fi
+    [ -n "$AUDIO_PID" ] && kill -INT  $AUDIO_PID 2>/dev/null
+    [ -n "$MIC_PID"   ] && kill -INT  $MIC_PID   2>/dev/null
+    for pid in $WF_PID $AUDIO_PID $MIC_PID; do
+        [ -z "$pid" ] && continue
+        for _ in 1 2 3 4 5 6 7 8 9 10; do
+            kill -0 "$pid" 2>/dev/null || break
+            sleep 0.2
+        done
+        kill -KILL "$pid" 2>/dev/null
+    done
+
+    # Si el micrófono estaba activo pero no se grabó un archivo válido
+    if [ "$USE_MIC" -eq 1 ] && { [ ! -f "$MIC_TMP" ] || [ "$(wc -c < "$MIC_TMP")" -le 44 ]; }; then
+        # Obtener duración del video correspondiente para rellenar con silencio
+        local dur
+        dur=$(ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 "$VIDEO_TMP" 2>/dev/null)
+        if [ -n "$dur" ] && [ "$dur" != "N/A" ]; then
+            local rate=44100 channels=2 layout="stereo"
+            if [ "${#MIC_PARTS[@]}" -gt 0 ]; then
+                IFS=, read -r rate channels < <(ffprobe -v error -select_streams a:0 -show_entries stream=sample_rate,channels -of csv=p=0 "${MIC_PARTS[0]}" 2>/dev/null)
+                [ -z "$rate" ] && rate=44100
+                [ "$channels" = "1" ] && layout="mono" || layout="stereo"
+            fi
+            echo "Warning: El micrófono falló en el segmento $SEG — Generando silencio de ${dur}s para mantener la sincronización..."
+            ffmpeg -y -f lavfi -i anullsrc=r=$rate:cl=$layout -t "$dur" -c:a pcm_s16le "$MIC_TMP" </dev/null &>/dev/null
+        fi
+    fi
+
+    [ -n "$VIDEO_TMP" ] && [ -s "$VIDEO_TMP" ] && VIDEO_PARTS+=( "$VIDEO_TMP" )
+    [ -n "$DESK_TMP"  ] && [ -f "$DESK_TMP"  ] && [ "$(wc -c < "$DESK_TMP")" -gt 44 ] && DESK_PARTS+=( "$DESK_TMP" )
+    [ -n "$MIC_TMP"   ] && [ -f "$MIC_TMP"   ] && [ "$(wc -c < "$MIC_TMP"  )" -gt 44 ] && MIC_PARTS+=( "$MIC_TMP" )
+    SEG=$((SEG+1))
+    WF_PID=""; AUDIO_PID=""; MIC_PID=""
+}
+
+_toggle_pause() {
+    if [ "$STATE" = "recording" ]; then
+        STATE="paused"
+        PAUSE_START=$(date +%s)
+        _write_status
+        echo "Pausa (segmentos grabados: $SEG → cerrando actual)..."
+        _stop_segment
+        _write_status
+        echo "En pausa. USR1 o clic en quickshell para reanudar."
+    else
+        if [ -n "$PAUSE_START" ]; then
+            PAUSED_ACC=$(( PAUSED_ACC + $(date +%s) - PAUSE_START ))
+            PAUSE_START=""
+        fi
+        echo "Reanudando (segmento $SEG)..."
+        _start_segment
+        _write_status
+    fi
+}
+
+# ── Arranque primer segmento ──
+_start_segment
+
+# Verificar arranque real
+sleep 0.5
+if [ -z "$WF_PID" ] || ! kill -0 "$WF_PID" 2>/dev/null; then
+    echo "Error: El grabador de video ($RECORDER) no pudo arrancar."
+    _restore_mic_volume
+    rm -f "$STATUS_FILE" "$PID_FILE"
+    exit 1
+fi
+
+# Watcher espacio libre
+_space_watcher $$ "$OUTDIR" &
+WATCHER_PID=$!
+
+# ── Estado final (refleja fallbacks del primer segmento) ──
+if [ "$NO_AUDIO" -eq 0 ]; then
+    echo "Audio escritorio: si"
+else
+    echo "Audio escritorio: no (${NA_REASON:--na})"
+fi
+if [ "$USE_MIC" -eq 1 ]; then
+    echo "Microfono: si (-mic, dev=$MIC_DEV)"
+else
+    echo "Microfono: no${MIC_REASON:+ (${MIC_REASON})}"
+fi
+if [ "$HIGH" -eq 1 ]; then
+    echo "Calidad: High (HD)"
+else
+    echo "Calidad: Normal"
+fi
+echo "Grabador: $RECORDER"
+echo "Video: codec=$VIDEO_CODEC, fps=$FPS"
+if [ "$NO_AUDIO" -eq 0 ] || [ "$USE_MIC" -eq 1 ]; then
+    echo "Audio: codec=$AUDIO_CODEC, bitrate=$AUDIO_BITRATE"
+fi
+echo "Archivo salida: $OUTPUT"
+echo "   Ctrl+C / SIGTERM = detener y guardar.  SIGUSR1 = pausar/reanudar."
+[ -n "$TTY_FD" ] && echo "   [ESPACIO] en esta terminal para pausar/reanudar."
+echo "   Toggle pausa:  kill -USR1 \$(cat $PID_FILE)"
+echo ""
+
+_write_status
+trap _signal_pause USR1
+
+# ── Concat helper ──
+_concat_parts() {
+    local out="$1"; shift
+    [ $# -eq 0 ] && return 1
+    if [ $# -eq 1 ]; then
+        # Un solo segmento — mover directo (optimización del mismo sistema de archivos)
+        [ "$1" = "$out" ] && return 0
+        mv -f "$1" "$out"
+        return $?
+    fi
+    local list; list=$(mktemp) || { echo "Error: mktemp falló"; return 1; }
+    local f
+    for f in "$@"; do printf "file '%s'\n" "$f" >> "$list"; done
+    ffmpeg -nostdin -y -f concat -safe 0 -i "$list" -c copy "$out" </dev/null &>/dev/null
+    local rc=$?
+    rm -f "$list"
+    return $rc
+}
+
+cleanup() {
+    trap '' INT TERM USR1
+    # Restaurar terminal antes de cualquier otra cosa
+    if [ -n "$TTY_FD" ]; then
+        [ -n "$_TTY_SETTINGS" ] && stty "$_TTY_SETTINGS" <&3 2>/dev/null
+        exec 3>&-
+        TTY_FD=""
+    fi
+    echo ""
+    echo "Deteniendo grabación..."
+
+    [ -n "$WATCHER_PID" ] && kill -TERM "$WATCHER_PID" 2>/dev/null
+
+    # Cerrar segmento actual si estaba grabando
+    [ "$STATE" = "recording" ] && _stop_segment
+
+    # Espera watcher
+    if [ -n "$WATCHER_PID" ]; then
+        for _ in 1 2 3 4 5 6 7 8 9 10; do
+            kill -0 "$WATCHER_PID" 2>/dev/null || break
+            sleep 0.2
+        done
+        kill -KILL "$WATCHER_PID" 2>/dev/null
+    fi
+
+    _restore_mic_volume
+
+    # Señal inmediata de "grabación terminada" — el mux viene después
+    rm -f "$STATUS_FILE" "$PID_FILE"
+
+    if [ "${#VIDEO_PARTS[@]}" -eq 0 ]; then
+        echo "Error: Sin segmentos válidos de video."
+        exit 1
+    fi
+
+    # Concat segmentos → masters
+    local master_v="$OUTDIR/.master_vid_$TIMESTAMP.mkv"
+    if [ "${#VIDEO_PARTS[@]}" -gt 1 ]; then
+        echo "Concatenando ${#VIDEO_PARTS[@]} segmentos de video..."
+    fi
+    _concat_parts "$master_v" "${VIDEO_PARTS[@]}"
+    if [ $? -ne 0 ]; then
+        echo "Error al concatenar los segmentos de video."
+        echo "Warning: Los segmentos temporales se conservan en: $OUTDIR"
+        exit 1
+    fi
+
+    local master_d=""
+    if [ "${#DESK_PARTS[@]}" -gt 0 ]; then
+        master_d="$OUTDIR/.master_desk_$TIMESTAMP.wav"
+        [ "${#DESK_PARTS[@]}" -gt 1 ] && echo "Concatenando ${#DESK_PARTS[@]} segmentos audio escritorio..."
+        _concat_parts "$master_d" "${DESK_PARTS[@]}" || master_d=""
+    fi
+
+    local master_m=""
+    if [ "${#MIC_PARTS[@]}" -gt 0 ]; then
+        master_m="$OUTDIR/.master_mic_$TIMESTAMP.wav"
+        [ "${#MIC_PARTS[@]}" -gt 1 ] && echo "Concatenando ${#MIC_PARTS[@]} segmentos micrófono..."
+        _concat_parts "$master_m" "${MIC_PARTS[@]}" || master_m=""
+    fi
+
+    local mux_err=0
+
+    # Mux final
+    if [ "$RECORDER" = "gpu-screen-recorder" ]; then
+        local actual_audio_count=0
+        if [ -f "$master_v" ]; then
+            actual_audio_count=$(ffprobe -v error -select_streams a -show_entries stream=index -of csv=p=0 "$master_v" 2>/dev/null | wc -l || echo 0)
+        fi
+
+        if [ "$actual_audio_count" -eq 2 ]; then
+            echo "Mezclando pistas de audio de gpu-screen-recorder (escritorio + micrófono)..."
+            ffmpeg -nostdin -y -i "$master_v" \
+                -filter_complex "[0:a:0][0:a:1]amix=inputs=2:duration=longest:dropout_transition=0[aout]" \
+                -map 0:v -map "[aout]" \
+                -c:v copy -c:a "$AUDIO_CODEC" -b:a "$AUDIO_BITRATE" \
+                "$OUTPUT" </dev/null &>/dev/null || mux_err=1
+        elif [ "$actual_audio_count" -eq 1 ]; then
+            echo "Procesando pista de audio de gpu-screen-recorder..."
+            ffmpeg -nostdin -y -i "$master_v" \
+                -map 0:v -map 0:a:0 \
+                -c:v copy -c:a "$AUDIO_CODEC" -b:a "$AUDIO_BITRATE" \
+                "$OUTPUT" </dev/null &>/dev/null || mux_err=1
+        else
+            echo "Guardando solo video de gpu-screen-recorder..."
+            ffmpeg -nostdin -y -i "$master_v" \
+                -c:v copy -an "$OUTPUT" </dev/null &>/dev/null || mux_err=1
+        fi
+    else
+        # Mux para wf-recorder (usando master_v que ya contiene audio de escritorio si se grabó con -a)
+        local has_mic=0
+        [ -n "$master_m" ] && [ -s "$master_m" ] && has_mic=1
+
+        local actual_audio_count=0
+        if [ -f "$master_v" ]; then
+            actual_audio_count=$(ffprobe -v error -select_streams a -show_entries stream=index -of csv=p=0 "$master_v" 2>/dev/null | wc -l || echo 0)
+        fi
+
+        if [ "$actual_audio_count" -gt 0 ]; then
+            if [ "$has_mic" -eq 1 ]; then
+                echo "Mezclando audio de escritorio (integrado) + micrófono..."
+                ffmpeg -nostdin -y -i "$master_v" -i "$master_m" \
+                    -filter_complex "[0:a:0][1:a:0]amix=inputs=2:duration=longest:dropout_transition=0[aout]" \
+                    -map 0:v -map "[aout]" \
+                    -c:v copy -c:a "$AUDIO_CODEC" -b:a "$AUDIO_BITRATE" \
+                    "$OUTPUT" </dev/null &>/dev/null || mux_err=1
+            else
+                echo "Procesando audio de escritorio integrado..."
+                ffmpeg -nostdin -y -i "$master_v" \
+                    -map 0:v -map 0:a:0 \
+                    -c:v copy -c:a "$AUDIO_CODEC" -b:a "$AUDIO_BITRATE" \
+                    "$OUTPUT" </dev/null &>/dev/null || mux_err=1
+            fi
+        else
+            if [ "$has_mic" -eq 1 ]; then
+                echo "Combinando video + micrófono..."
+                ffmpeg -nostdin -y -i "$master_v" -i "$master_m" \
+                    -map 0:v -map 1:a \
+                    -c:v copy -c:a "$AUDIO_CODEC" -b:a "$AUDIO_BITRATE" \
+                    "$OUTPUT" </dev/null &>/dev/null || mux_err=1
+            else
+                echo "Guardando solo video..."
+                ffmpeg -nostdin -y -i "$master_v" \
+                    -c:v copy -an "$OUTPUT" </dev/null &>/dev/null || mux_err=1
+            fi
+        fi
+    fi
+
+    if [ "$mux_err" -eq 0 ] && [ -f "$OUTPUT" ] && [ -s "$OUTPUT" ]; then
+        echo "Guardado: $OUTPUT"
+        # Borrar partes + masters intermedios
+        local f
+        for f in "${VIDEO_PARTS[@]}" "${DESK_PARTS[@]}" "${MIC_PARTS[@]}"; do rm -f "$f"; done
+        rm -f "$master_v" "$master_d" "$master_m"
+        exit 0
+    else
+        echo "Error: Error al procesar o guardar el archivo final."
+        rm -f "$OUTPUT"
+        echo "Warning: Los archivos temporales y masters no se borraron para permitir su recuperación:"
+        [ -n "$master_v" ] && [ -f "$master_v" ] && echo "  - Video master: $master_v"
+        [ -n "$master_d" ] && [ -f "$master_d" ] && echo "  - Audio escritorio master: $master_d"
+        [ -n "$master_m" ] && [ -f "$master_m" ] && echo "  - Micrófono master: $master_m"
+        exit 1
+    fi
+}
+
+trap cleanup INT TERM HUP QUIT
+
+# Loop principal: lee espaciadora para toggle pausa; verifica wf-recorder vivo.
+while true; do
+    KEY=""
+    if [ -n "$TTY_FD" ]; then
+        IFS= read -t 0.4 -r -N 1 -u "$TTY_FD" KEY 2>/dev/null || true
+    else
+        sleep 0.4
+    fi
+    [ "$KEY" = " " ] && _toggle_pause
+    if [ "$PAUSE_REQUESTED" -eq 1 ]; then
+        PAUSE_REQUESTED=0
+        _toggle_pause
+    fi
+    if [ "$STATE" = "recording" ]; then
+        if [ -z "$WF_PID" ] || ! kill -0 "$WF_PID" 2>/dev/null; then
+            break
+        fi
+    fi
+done
+cleanup

@@ -1,0 +1,35 @@
+#!/bin/bash
+# record-toggle.sh — Inicia o detiene record-screen.sh.
+# Si hay grabación activa (PID vivo en "${XDG_RUNTIME_DIR:-/dev/shm}/rec-pid") → SIGTERM.
+# Si no → arranca record-screen.sh con los args recibidos.
+
+PID_FILE="${XDG_RUNTIME_DIR:-/dev/shm}/rec-pid"
+SCRIPT_DIR="$(dirname "$(readlink -f "$0")")"
+RECORDER="$SCRIPT_DIR/record-screen.sh"
+
+if [ -f "$PID_FILE" ]; then
+    PID="$(cat "$PID_FILE" 2>/dev/null)"
+    if [ -n "$PID" ] && kill -0 "$PID" 2>/dev/null; then
+        kill -TERM "$PID"
+        exit 0
+    fi
+    # PID file huérfano
+    rm -f "$PID_FILE"
+fi
+
+# Si se llama sin argumentos, cargar la config guardada de quickshell
+args=("$@")
+if [ $# -eq 0 ]; then
+    CONFIG_FILE="$HOME/.config/quickshell/config/recording.conf"
+    if [ -f "$CONFIG_FILE" ]; then
+        highQuality=$(grep -E '^\s*highQuality\s*=' "$CONFIG_FILE" | cut -d'=' -f2 | tr -d '[:space:]')
+        noAudio=$(grep -E '^\s*noAudio\s*=' "$CONFIG_FILE" | cut -d'=' -f2 | tr -d '[:space:]')
+        useMic=$(grep -E '^\s*useMic\s*=' "$CONFIG_FILE" | cut -d'=' -f2 | tr -d '[:space:]')
+
+        [ "$highQuality" = "true" ] && args+=("-high")
+        [ "$noAudio" = "true" ] && args+=("-na")
+        [ "$useMic" = "true" ] && args+=("-mic")
+    fi
+fi
+
+exec "$RECORDER" "${args[@]}"
