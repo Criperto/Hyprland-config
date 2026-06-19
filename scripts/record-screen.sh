@@ -162,10 +162,12 @@ declare -a MIC_PREV
 WATCHER_PID=""
 NA_REASON=""
 MIC_REASON=""
+GEOMETRY=""
 
 while [ $# -gt 0 ]; do
     case "$1" in
         -o)                 OUTDIR=$(expand_path "$2"); shift 2 ;;
+        -g)                 GEOMETRY="$2"; shift 2 ;;
         -na)                NO_AUDIO=1; shift ;;
         -mic)
             USE_MIC=1
@@ -548,10 +550,18 @@ _start_segment() {
             gsr_audio_args+=( -ac "$GSR_AC" )
         fi
 
-        if [ "$HIGH" -eq 1 ] && [ -n "$VIDEO_BITRATE_HD" ] && [ "$VIDEO_BITRATE_HD" -gt 0 ] 2>/dev/null; then
-            gpu-screen-recorder -w "$MONITOR_NAME" -f "$FPS" -k "$GSR_CODEC" -b "${VIDEO_BITRATE_HD}M" "${gsr_audio_args[@]}" -o "$VIDEO_TMP" &>/dev/null &
+        local gsr_source_args=()
+        if [ -n "$GEOMETRY" ]; then
+            IFS=', ' read -r X Y WH <<< "$GEOMETRY"
+            gsr_source_args=( -w "region" -region "${WH}+${X}+${Y}" )
         else
-            gpu-screen-recorder -w "$MONITOR_NAME" -f "$FPS" -k "$GSR_CODEC" "${gsr_audio_args[@]}" -o "$VIDEO_TMP" &>/dev/null &
+            gsr_source_args=( -w "$MONITOR_NAME" )
+        fi
+
+        if [ "$HIGH" -eq 1 ] && [ -n "$VIDEO_BITRATE_HD" ] && [ "$VIDEO_BITRATE_HD" -gt 0 ] 2>/dev/null; then
+            gpu-screen-recorder "${gsr_source_args[@]}" -f "$FPS" -k "$GSR_CODEC" -b "${VIDEO_BITRATE_HD}M" "${gsr_audio_args[@]}" -o "$VIDEO_TMP" &>/dev/null &
+        else
+            gpu-screen-recorder "${gsr_source_args[@]}" -f "$FPS" -k "$GSR_CODEC" "${gsr_audio_args[@]}" -o "$VIDEO_TMP" &>/dev/null &
         fi
         WF_PID=$!
         AUDIO_PID=""
@@ -564,8 +574,12 @@ _start_segment() {
         fi
 
         local wfr_out_arg=()
-        if [ -n "$MONITOR_NAME" ] && [ "$MONITOR_NAME" != "portal" ]; then
-            wfr_out_arg=(-o "$MONITOR_NAME")
+        if [ -n "$GEOMETRY" ]; then
+            wfr_out_arg=(-g "$GEOMETRY")
+        else
+            if [ -n "$MONITOR_NAME" ] && [ "$MONITOR_NAME" != "portal" ]; then
+                wfr_out_arg=(-o "$MONITOR_NAME")
+            fi
         fi
 
         if [ -n "$BITRATE_PARAM" ]; then

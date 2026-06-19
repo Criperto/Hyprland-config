@@ -17,9 +17,37 @@ if [ -f "$PID_FILE" ]; then
     rm -f "$PID_FILE"
 fi
 
-# Si se llama sin argumentos, cargar la config guardada de quickshell
+# Si se solicita grabación por región
+GEOMETRY=""
+if [ "$1" = "--region" ]; then
+    # Obtener colores para slurp
+    source ~/.cache/wal/colors.sh 2>/dev/null
+    bg="${color0//#/}75"
+    border="${color4//#/}ff"
+
+    # Congelar la pantalla y seleccionar región
+    wayfreeze --hide-cursor &
+    FREEZE_PID=$!
+    sleep 0.1
+
+    SELECTION=$(slurp -b "${bg:-00000075}" -c "${border:-ffffff}ff" -w 3)
+    sleep 0.2
+
+    if [ -z "$SELECTION" ]; then
+        kill $FREEZE_PID
+        wait $FREEZE_PID 2>/dev/null
+        exit 0
+    fi
+
+    kill $FREEZE_PID
+    wait $FREEZE_PID 2>/dev/null
+    GEOMETRY="$SELECTION"
+    shift
+fi
+
+# Si se llama sin argumentos (o solo con --region que ya quitamos), cargar la config guardada de quickshell
 args=("$@")
-if [ $# -eq 0 ]; then
+if [ ${#args[@]} -eq 0 ]; then
     CONFIG_FILE="$HOME/.config/quickshell/config/recording.conf"
     if [ -f "$CONFIG_FILE" ]; then
         highQuality=$(grep -E '^\s*highQuality\s*=' "$CONFIG_FILE" | cut -d'=' -f2 | tr -d '[:space:]')
@@ -32,4 +60,8 @@ if [ $# -eq 0 ]; then
     fi
 fi
 
-exec "$RECORDER" "${args[@]}"
+if [ -n "$GEOMETRY" ]; then
+    exec "$RECORDER" -g "$GEOMETRY" "${args[@]}"
+else
+    exec "$RECORDER" "${args[@]}"
+fi

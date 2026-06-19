@@ -13,6 +13,7 @@ M.mail          = 'zen-browser "mail.proton.me/u/0/inbox"'
 M.menu          = "qs ipc call panel launcher"
 M.mixer         = "qs ipc call mixer open"
 M.screenrecord  = "~/.config/hypr/scripts/record-toggle.sh"
+M.screenrecord_region = "~/.config/hypr/scripts/record-toggle.sh --region"
 M.screenshot    = "~/.config/hypr/scripts/screenshot.sh"
 M.screenshotcut = "~/.config/hypr/scripts/slurp-custom.sh"
 M.terminal      = "kitty"
