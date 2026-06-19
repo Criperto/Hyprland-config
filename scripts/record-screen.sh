@@ -874,6 +874,23 @@ cleanup() {
         local f
         for f in "${VIDEO_PARTS[@]}" "${DESK_PARTS[@]}" "${MIC_PARTS[@]}"; do rm -f "$f"; done
         rm -f "$master_v" "$master_d" "$master_m"
+
+        # Acciones al finalizar
+        local copy_pref; copy_pref=$(read_config_val "copyPath")
+        local notify_pref; notify_pref=$(read_config_val "showNotification")
+
+        if [ "$copy_pref" = "true" ] && command -v wl-copy &>/dev/null; then
+            echo -n "$OUTPUT" | wl-copy
+        fi
+
+        if [ "$notify_pref" = "true" ] && command -v notify-send &>/dev/null; then
+            source "$HOME/.config/quickshell/scripts/i18n.sh" 2>/dev/null
+            local app_name; app_name=$(qs_t "applets.recording.app_name")
+            local title; title=$(qs_t "applets.recording.saved_title")
+            local body; body=$(qs_t "applets.recording.saved_body")
+            notify-send -a "${app_name:-Sistema}" "${title:-Grabación guardada}" "${body:-Grabación de pantalla guardada exitosamente}" -t 3000
+        fi
+
         exit 0
     else
         echo "Error: Error al procesar o guardar el archivo final."
