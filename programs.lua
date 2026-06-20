@@ -22,7 +22,7 @@ M.tools         = "sone"
 M.wallpaper     = "qs -p ~/.config/quickshell/wallpaper_selector/wallpaper-picker.qml"
 M.wlogout       = "qs -p ~/.config/quickshell/wlogout/shell.qml"
 M.clipboard     = "qs ipc call panel clipboard"
-M.anime         = "qs -p ~/.config/quickshell/anime/shell.qml"
+M.anime         = "env QT_FORCE_HTTP1_1=1 qs -p ~/.config/quickshell/anime/shell.qml"
 
 -- App de configuración nueva (Quickshell, embebida en el shell)
 M.configApp = "qs ipc call configApp toggle"

@@ -25,6 +25,14 @@ if [ "$1" = "--region" ]; then
     bg="${color0//#/}75"
     border="${color4//#/}ff"
 
+    cleanup() {
+        if [ -n "$FREEZE_PID" ]; then
+            kill "$FREEZE_PID" 2>/dev/null
+            wait "$FREEZE_PID" 2>/dev/null
+        fi
+    }
+    trap cleanup EXIT INT TERM
+
     # Congelar la pantalla y seleccionar región
     wayfreeze --hide-cursor &
     FREEZE_PID=$!
@@ -34,13 +42,11 @@ if [ "$1" = "--region" ]; then
     sleep 0.2
 
     if [ -z "$SELECTION" ]; then
-        kill $FREEZE_PID
-        wait $FREEZE_PID 2>/dev/null
         exit 0
     fi
 
-    kill $FREEZE_PID
-    wait $FREEZE_PID 2>/dev/null
+    cleanup
+    trap - EXIT INT TERM
     GEOMETRY="$SELECTION"
     shift
 fi

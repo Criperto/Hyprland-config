@@ -552,7 +552,18 @@ _start_segment() {
 
         local gsr_source_args=()
         if [ -n "$GEOMETRY" ]; then
+            local X Y WH W H MONITOR_SCALE
             IFS=', ' read -r X Y WH <<< "$GEOMETRY"
+            # Reescalar coordenadas a píxeles físicos si la pantalla usa escalado fractional en Hyprland
+            MONITOR_SCALE=$(echo "$HYPRCTL_MONITORS" | jq -r '.[] | select(.focused==true) | .scale' 2>/dev/null)
+            if [ -n "$MONITOR_SCALE" ] && [ "$(echo "$MONITOR_SCALE != 1.0" | bc -l 2>/dev/null)" -eq 1 2>/dev/null ]; then
+                IFS='x' read -r W H <<< "$WH"
+                X=$(echo "($X * $MONITOR_SCALE + 0.5) / 1" | bc)
+                Y=$(echo "($Y * $MONITOR_SCALE + 0.5) / 1" | bc)
+                W=$(echo "($W * $MONITOR_SCALE + 0.5) / 1" | bc)
+                H=$(echo "($H * $MONITOR_SCALE + 0.5) / 1" | bc)
+                WH="${W}x${H}"
+            fi
             gsr_source_args=( -w "region" -region "${WH}+${X}+${Y}" )
         else
             gsr_source_args=( -w "$MONITOR_NAME" )
