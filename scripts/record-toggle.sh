@@ -20,33 +20,13 @@ fi
 # Si se solicita grabación por región
 GEOMETRY=""
 if [ "$1" = "--region" ]; then
-    # Obtener colores para slurp
-    source ~/.cache/wal/colors.sh 2>/dev/null
-    bg="${color0//#/}75"
-    border="${color4//#/}ff"
-
-    cleanup() {
-        if [ -n "$FREEZE_PID" ]; then
-            kill "$FREEZE_PID" 2>/dev/null
-            wait "$FREEZE_PID" 2>/dev/null
-        fi
-    }
-    trap cleanup EXIT INT TERM
-
-    # Congelar la pantalla y seleccionar región
-    wayfreeze --hide-cursor &
-    FREEZE_PID=$!
-    sleep 0.1
-
-    SELECTION=$(slurp -b "${bg:-00000075}" -c "${border:-ffffff}ff" -w 3)
-    sleep 0.2
+    # Obtener la selección mediante qs-slurp
+    SELECTION=$(~/.config/quickshell/scripts/qs-slurp)
 
     if [ -z "$SELECTION" ]; then
         exit 0
     fi
 
-    cleanup
-    trap - EXIT INT TERM
     GEOMETRY="$SELECTION"
     shift
 fi
