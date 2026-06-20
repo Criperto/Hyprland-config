@@ -7,6 +7,9 @@ SELECTION=$(~/.config/quickshell/scripts/qs-slurp)
 
 [ -z "$SELECTION" ] && exit 0
 
+# Esperar a que el compositor destruya la ventana de Quickshell y quite el overlay
+sleep 0.2
+
 FILE=~/Imágenes/Capturas\ de\ pantalla/$(date +'%d-%m-%Y_%H:%M:%S').png
 grim -g "$SELECTION" - | tee "$FILE" | wl-copy
 
