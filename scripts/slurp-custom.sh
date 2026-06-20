@@ -2,22 +2,43 @@
 source ~/.config/quickshell/scripts/i18n.sh
 
 FILE=~/Imágenes/Capturas\ de\ pantalla/$(date +'%d-%m-%Y_%H:%M:%S').png
+TEMP_SCREENSHOT="${XDG_RUNTIME_DIR:-/run/user/1000}/qs_screengrab.png"
 
-# Crear el directorio de capturas si no existe
+# Asegurar la limpieza del archivo temporal de la RAM al salir
+cleanup() {
+    rm -f "$TEMP_SCREENSHOT"
+}
+trap cleanup EXIT INT TERM
+
+# Capturar el frame exacto de forma instantánea antes de abrir la UI
+grim "$TEMP_SCREENSHOT"
+
+# Ejecutar el selector QML de Quickshell (solo retorna coordenadas stdout)
+SELECTION=$(~/.config/quickshell/scripts/qs-slurp)
+
+# Si se cancela la selección, salir
+[ -z "$SELECTION" ] && exit 0
+
+# Crear el directorio de destino
 mkdir -p "$(dirname "$FILE")"
 
-# Ejecutar el selector QML de Quickshell indicando la ruta del archivo de salida
-SELECTION=$(SLURP_OUTPUT_FILE="$FILE" ~/.config/quickshell/scripts/qs-slurp)
-
-# Si la selección fue cancelada o el archivo no se generó
-if [ -z "$SELECTION" ] || [ ! -f "$FILE" ]; then
-    exit 0
+# Parsear las coordenadas SELECTION (formato: X,Y WxH)
+if [[ "$SELECTION" =~ ^([0-9]+),([0-9]+)[[:space:]]+([0-9]+)x([0-9]+)$ ]]; then
+    X="${BASH_REMATCH[1]}"
+    Y="${BASH_REMATCH[2]}"
+    W="${BASH_REMATCH[3]}"
+    H="${BASH_REMATCH[4]}"
+    
+    # Recortar la captura original guardada en RAM y guardarla en la ruta final
+    convert "$TEMP_SCREENSHOT" -crop "${W}x${H}+${X}+${Y}" +repage "$FILE"
 fi
 
-# Copiar la captura de pantalla guardada al portapapeles como imagen
-wl-copy -t image/png < "$FILE"
-
-APP=$(qs_t "applets.screenshot.app_name")
-TITLE=$(qs_t "applets.screenshot.area_title")
-BODY=$(qs_t "applets.screenshot.area_body")
-notify-send -a "$APP" "$TITLE" "$BODY" -t 3000
+# Si la captura final se creó con éxito, copiar al portapapeles y notificar
+if [ -f "$FILE" ]; then
+    wl-copy -t image/png < "$FILE"
+    
+    APP=$(qs_t "applets.screenshot.app_name")
+    TITLE=$(qs_t "applets.screenshot.area_title")
+    BODY=$(qs_t "applets.screenshot.area_body")
+    notify-send -a "$APP" "$TITLE" "$BODY" -t 3000
+fi
