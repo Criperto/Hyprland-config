@@ -138,7 +138,7 @@ hl.window_rule({
 
 -- 3. Fix definitivo para los menús del click derecho (ventanas sin título)
 hl.window_rule({
-    match = { class = "^(steam)$"},
+    match = { class = "^(steam)$", title = "^$" },
     stay_focused = true,
     min_size = { 1, 1 },
     rounding = 0
