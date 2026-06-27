@@ -29,6 +29,15 @@ if [[ "$SELECTION" =~ ^([0-9]+),([0-9]+)[[:space:]]+([0-9]+)x([0-9]+)$ ]]; then
     W="${BASH_REMATCH[3]}"
     H="${BASH_REMATCH[4]}"
     
+    # Obtener el offset mínimo de los monitores para corregir las coordenadas del recorte de la imagen
+    MIN_X=$(hyprctl monitors -j | jq '[.[] | .x] | min' 2>/dev/null || echo 0)
+    MIN_Y=$(hyprctl monitors -j | jq '[.[] | .y] | min' 2>/dev/null || echo 0)
+    [ -z "$MIN_X" ] || [ "$MIN_X" = "null" ] && MIN_X=0
+    [ -z "$MIN_Y" ] || [ "$MIN_Y" = "null" ] && MIN_Y=0
+
+    X=$(( X - MIN_X ))
+    Y=$(( Y - MIN_Y ))
+
     # Recortar la captura original guardada en RAM y guardarla en la ruta final
     convert "$TEMP_SCREENSHOT" -crop "${W}x${H}+${X}+${Y}" +repage "$FILE"
 fi
