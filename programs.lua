@@ -6,7 +6,7 @@ M.overview      = "qs ipc call overview toggle"
 M.browser       = "zen-browser"
 M.calculator    = "gnome-calculator"
 M.emojiPicker   = "qs -p ~/.config/quickshell/emoji_picker/emoji-picker.qml"
-M.fileManager   = "nautilus"
+M.fileManager   = "pcmanfm-qt"
 M.gameoverlay   = "qs ipc call gameOverlay toggle"
 M.lock          = "loginctl lock-session"
 M.mail          = 'zen-browser "mail.proton.me/u/0/inbox"'
@@ -28,7 +28,7 @@ M.anime         = "env QT_FORCE_HTTP1_1=1 qs -p ~/.config/quickshell/anime/shell
 M.configApp = "qs ipc call configApp toggle"
 
 -- Editor de .lua de Hyprland (launcher custom) — antes en SUPER+I
-M.config = [[CUSTOM_ICON="settings.svg" CUSTOM_LIST_CMD="find $HOME/.config/hypr/ -maxdepth 1 -name '*.lua' | xargs -I{} basename {} .lua" CUSTOM_EXEC_CMD="xargs -I{} kitty nvim $HOME/.config/hypr/{}.lua" CUSTOM_PLACEHOLDER="Configuraciones:" CUSTOM_TOKENIZE=1 CUSTOM_MATCH=fuzzy qs -p ~/.config/quickshell/launcher/custom-launcher.qml]]
+M.config = [[CUSTOM_ICON="settings.svg" CUSTOM_LIST_CMD="find $HOME/.config/hypr/ -maxdepth 1 \( -name '*.lua' -o -name '*.conf' \) -printf '%f\n' | sed -E 's/\.(lua|conf)$//'" CUSTOM_EXEC_CMD="xargs -I{} sh -c 'test -f \"$HOME/.config/hypr/{}.lua\" && exec kitty nvim \"$HOME/.config/hypr/{}.lua\"; exec kitty nvim \"$HOME/.config/hypr/{}.conf\"'" CUSTOM_PLACEHOLDER="Configuraciones:" CUSTOM_TOKENIZE=1 CUSTOM_MATCH=fuzzy qs -p ~/.config/quickshell/launcher/custom-launcher.qml]]
 
 M.quickFileManager = "~/.config/quickshell/scripts/file-explorer.sh"
 
