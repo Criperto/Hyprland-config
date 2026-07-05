@@ -7,6 +7,7 @@ local sys_prog = {
     qsreload              = "qs-reload",
     overview              = "qs ipc call overview toggle",
     menu                  = "qs ipc call panel launcher",
+    generalMenu           = "bash ~/.config/quickshell/scripts/general-menu.sh",
     clipboard             = "qs ipc call panel clipboard",
     mixer                 = "qs ipc call mixer open",
     configApp             = "qs ipc call configApp toggle",
@@ -21,7 +22,7 @@ local sys_prog = {
     screenrecord_region   = "~/.config/hypr/scripts/record-toggle.sh --region",
     quickFileManager      = "~/.config/quickshell/scripts/file-explorer.sh",
     lock                  = "loginctl lock-session",
-    config                = [[CUSTOM_ICON="settings.svg" CUSTOM_LIST_CMD="find $HOME/.config/hypr/ -maxdepth 1 \( -name '*.lua' -o -name '*.conf' \) -printf '%f\n' | sed -E 's/\.(lua|conf)$//'" CUSTOM_EXEC_CMD="xargs -I{} sh -c 'test -f \"$HOME/.config/hypr/{}.lua\" && exec kitty nvim \"$HOME/.config/hypr/{}.lua\"; exec kitty nvim \"$HOME/.config/hypr/{}.conf\"'" CUSTOM_PLACEHOLDER="Configuraciones:" CUSTOM_TOKENIZE=1 CUSTOM_MATCH=fuzzy qs -p ~/.config/quickshell/launcher/custom-launcher.qml]],
+    config                = "bash ~/.config/quickshell/scripts/general-menu.sh show_config_hyprland",
     quickTerminal         = [[CUSTOM_FORMAT="f" CUSTOM_EXEC_CMD='fish -c "$1 &"' CUSTOM_PLACEHOLDER="Ejecutar..." CUSTOM_ICON="terminal.svg" qs -p ~/.config/quickshell/launcher/custom-launcher.qml]],
     viewer                = "qs -p ~/.config/quickshell/shortcuts_viewer/shortcuts-viewer.qml"
 }
@@ -35,6 +36,8 @@ local sys_prog = {
 -- Controles del entorno Quickshell
 --Name: "config.shortcuts.launcher"
 hl.bind("ALT + SPACE",                  hl.dsp.exec_cmd(sys_prog.menu)) 
+--Name: "config.shortcuts.general_menu"
+hl.bind(mainMod .. " + X",              hl.dsp.exec_cmd(sys_prog.generalMenu)) 
 --Name: "config.shortcuts.wallpaper"
 hl.bind(mainMod .. " + B",              hl.dsp.exec_cmd(sys_prog.wallpaper))
 --Name: "config.shortcuts.gameoverlay"
@@ -56,7 +59,7 @@ hl.bind(mainMod .. " + CTRL + ALT + R",     hl.dsp.exec_cmd(sys_prog.qsreload))
 --Name: "config.shortcuts.quickterminal"
 hl.bind(mainMod .. " + SHIFT + RETURN", hl.dsp.exec_cmd(sys_prog.quickTerminal))
 --Name: "config.shortcuts.wlogout"
-hl.bind("CTRL + ALT + Delete",          hl.dsp.exec_cmd(sys_prog.wlogout))
+hl.bind(mainMod .. " + Escape",          hl.dsp.exec_cmd(sys_prog.wlogout))
 --Name: "config.shortcuts.anime"
 hl.bind(mainMod .. " + A",            hl.dsp.exec_cmd(sys_prog.anime))
 

@@ -13,6 +13,8 @@ hl.bind(mainMod .. " + RETURN",         hl.dsp.exec_cmd(prog.terminal))
 hl.bind(mainMod .. " + E",              hl.dsp.exec_cmd(prog.fileManager))
 --Name: "config.shortcuts.browser"
 hl.bind(mainMod .. " + Z",             hl.dsp.exec_cmd(prog.browser))
+--Name: "config.shortcuts.taskmanager"
+hl.bind("CTRL + SHIFT + Escape",        hl.dsp.exec_cmd(prog.taskManager))
 
 -- Teclas de hardware / XF86
 --Name: "config.shortcuts.calculator"

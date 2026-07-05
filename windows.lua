@@ -80,6 +80,26 @@ hl.window_rule({
 })
 
 hl.window_rule({
+    name  = "xdg-portal-kde",
+    match = { class = "org.freedesktop.impl.portal.desktop.kde" },
+    float = true,
+    center = true,
+    no_blur     = true,
+    border_size = 0,
+    no_shadow   = true,
+})
+
+hl.window_rule({
+    name  = "xdg-portal-lxqt",
+    match = { class = "xdg-desktop-portal-lxqt" },
+    float = true,
+    center = true,
+    no_blur     = true,
+    border_size = 0,
+    no_shadow   = true,
+})
+
+hl.window_rule({
     name  = "qs_windows",
     match = { class = "org.quickshell|quickshell" },
     float = true,
