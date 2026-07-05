@@ -7,5 +7,8 @@ require("perm")
 require("theme")
 require("input")
 require("keybind")
+require("system")
 require("windows")
 require("devices")
+require("gamemode")
+
