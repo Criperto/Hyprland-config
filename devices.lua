@@ -2,7 +2,6 @@
 
 hl.on("hyprland.start", function()
     hl.exec_cmd("bluetoothctl connect XX:XX:XX:XX:XX:XX")
-    hl.exec_cmd("~/.config/hypr/scripts/razercolor.sh")
     hl.exec_cmd("python3 ~/.local/bin/razer-daemon.py")
 end)
 

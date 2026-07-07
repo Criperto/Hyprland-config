@@ -39,7 +39,7 @@ if [[ "$SELECTION" =~ ^([0-9]+),([0-9]+)[[:space:]]+([0-9]+)x([0-9]+)$ ]]; then
     Y=$(( Y - MIN_Y ))
 
     # Recortar la captura original guardada en RAM y guardarla en la ruta final
-    convert "$TEMP_SCREENSHOT" -crop "${W}x${H}+${X}+${Y}" +repage "$FILE"
+    magick "$TEMP_SCREENSHOT" -crop "${W}x${H}+${X}+${Y}" +repage "$FILE"
 fi
 
 # Si la captura final se creó con éxito, copiar al portapapeles y notificar

@@ -26,9 +26,9 @@ hl.env("XDG_SESSION_TYPE",    "wayland")
 hl.env("XDG_SESSION_DESKTOP", "Hyprland")
 hl.env("XDG_MENU_PREFIX",     "plasma-")
 
-hl.env("SUDO_ASKPASS", "/home/tomas/.config/quickshell/polkit/asksudo")
+hl.env("SUDO_ASKPASS", os.getenv("HOME") .. "/.config/quickshell/polkit/asksudo")
 hl.env("QML_IMPORT_PATH", os.getenv("HOME") .. "/.config")
-hl.env("QSG_NO_VSYNC", "1")
+-- hl.env("QSG_NO_VSYNC", "1")
 
 -- hl.env() no expande variables, por eso PATH es el valor completo explícito
-hl.env("PATH", "/home/tomas/.local/bin:/usr/local/bin:/usr/bin:/usr/bin/site_perl:/usr/bin/vendor_perl:/usr/bin/core_perl")
+hl.env("PATH", os.getenv("HOME") .. "/.local/bin:/usr/local/bin:/usr/bin:/usr/bin/site_perl:/usr/bin/vendor_perl:/usr/bin/core_perl")

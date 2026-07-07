@@ -7,13 +7,13 @@ local mainMod = "SUPER"
 
 --Title: common.categories.apps
 
---Name: "config.shortcuts.terminal"
+--Name: "My Custom Terminal"
 hl.bind(mainMod .. " + RETURN",         hl.dsp.exec_cmd(prog.terminal))
 --Name: "config.shortcuts.filemanager"
 hl.bind(mainMod .. " + E",              hl.dsp.exec_cmd(prog.fileManager))
 --Name: "config.shortcuts.browser"
 hl.bind(mainMod .. " + Z",             hl.dsp.exec_cmd(prog.browser))
---Name: "config.shortcuts.taskmanager"
+--Name: "Administrador de tareas."
 hl.bind("CTRL + SHIFT + Escape",        hl.dsp.exec_cmd(prog.taskManager))
 
 -- Teclas de hardware / XF86
