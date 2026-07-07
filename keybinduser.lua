@@ -1,0 +1,26 @@
+local mainMod = "SUPER"
+
+-- =============================================================================
+-- 1. APLICACIONES DE USUARIO GENÉRICAS
+-- =============================================================================
+
+--Title: common.categories.apps
+
+--Name: "config.shortcuts.terminal" --CustomName: "Super Term"
+hl.bind(mainMod .. " + RETURN", hl.dsp.exec_cmd("kitty -e fish"))
+--Name: "config.shortcuts.filemanager"
+hl.bind(mainMod .. " + E",              hl.dsp.exec_cmd("pcmanfm-qt"))
+--Name: "config.shortcuts.browser"
+hl.bind(mainMod .. " + Z",             hl.dsp.exec_cmd("zen-browser"))
+--Name: "config.shortcuts.taskmanager" --CustomName: "a"
+hl.bind("CTRL + SHIFT + Escape",        hl.dsp.exec_cmd("kitty --title btm btm"))
+
+-- Teclas de hardware / XF86
+--Name: "config.shortcuts.calculator"
+hl.bind("XF86Calculator", hl.dsp.exec_cmd("gnome-calculator"))
+--Name: "config.shortcuts.explorer"
+hl.bind("XF86Explorer",   hl.dsp.exec_cmd("pcmanfm-qt ~/"))
+--Name: "config.shortcuts.mail"
+hl.bind("XF86Mail",       hl.dsp.exec_cmd("zen-browser \"mail.proton.me/u/0/inbox\""))
+--Name: "config.shortcuts.tools"
+hl.bind("XF86Tools",      hl.dsp.exec_cmd("sone"))
