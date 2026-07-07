@@ -171,3 +171,8 @@ hl.bind("XF86AudioPrev",  hl.dsp.exec_cmd("playerctl previous"),    { locked = t
 hl.define_submap("disabled_binds", function()
     hl.bind("Escape", hl.dsp.submap("reset"))
 end)
+
+-- Alt release (liberación) sobre Alt_L/Alt_R: notifica al singleton TabCycle
+-- para cerrar overview + reset state. Al estar a nivel raíz se re-registra en cada reload.
+hl.exec_cmd("hyprctl keyword bindrn ', Alt_L, exec, qs ipc call tabcycle release'")
+hl.exec_cmd("hyprctl keyword bindrn ', Alt_R, exec, qs ipc call tabcycle release'")
