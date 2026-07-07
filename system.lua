@@ -35,7 +35,7 @@ local sys_prog = {
 
 -- Controles del entorno Quickshell
 --Name: "config.shortcuts.launcher"
-hl.bind("ALT + SPACE",                  hl.dsp.exec_cmd(sys_prog.menu)) 
+hl.bind("ALT + space",                  hl.dsp.exec_cmd(sys_prog.menu))
 --Name: "config.shortcuts.general_menu"
 hl.bind(mainMod .. " + X",              hl.dsp.exec_cmd(sys_prog.generalMenu)) 
 --Name: "config.shortcuts.wallpaper"
