@@ -7,6 +7,3 @@ hl.on("hyprland.start", function()
     hl.exec_cmd("wl-paste --type text --watch cliphist store")
     hl.exec_cmd("wl-paste --type image --watch cliphist store")
 end)
-
-hl.exec_cmd("hyprctl keyword bindrn ', Alt_L, exec, qs ipc call tabcycle release'")
-hl.exec_cmd("hyprctl keyword bindrn ', Alt_R, exec, qs ipc call tabcycle release'")
