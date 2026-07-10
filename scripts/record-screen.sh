@@ -153,9 +153,6 @@ OUTDIR=$(expand_path "$OUTDIR")
 
 MIC_VOL=80
 MIC_DEV="$AUDIO_SOURCE"
-HIGH_VAL=""
-NO_AUDIO_VAL=""
-USE_MIC_VAL=""
 _POSITIONAL_DIR_SET=""
 MIN_FREE_KB=512000   # 500MB — safety margin antes de detener
 declare -a MIC_PREV
@@ -368,10 +365,8 @@ fi
 
 # Resolver codec y audio para gpu-screen-recorder si aplica
 GSR_CODEC=""
-GSR_INTEGRATED_AUDIO=0
 GSR_AC="opus"
 if [ "$RECORDER" = "gpu-screen-recorder" ]; then
-    GSR_INTEGRATED_AUDIO=1
     case "$VIDEO_CODEC" in
         auto|h264|hevc|av1|vp8|vp9|hevc_hdr|av1_hdr|hevc_10bit|av1_10bit) GSR_CODEC="$VIDEO_CODEC" ;;
         h264_nvidia|hevc_nvidia|av1_nvidia)   GSR_CODEC="$VIDEO_CODEC" ;;
@@ -425,6 +420,10 @@ fi
 mkdir -p "$OUTDIR"
 
 echo $$ > "$PID_FILE"
+
+_signal_pause() { PAUSE_REQUESTED=1; }
+trap _signal_pause USR1
+trap 'rm -f "$STATUS_FILE" "$PID_FILE"; exit 1' INT TERM HUP QUIT
 
 FREE_KB=$(df -kP "$OUTDIR" 2>/dev/null | awk 'NR==2{print $4}')
 FREE_MB=$(( ${FREE_KB:-0} / 1024 ))
@@ -514,10 +513,6 @@ PAUSE_REQUESTED=0       # flag atómico para SIGUSR1 (evita reentrancia)
 WF_PID=""; AUDIO_PID=""; MIC_PID=""
 declare -a VIDEO_PARTS DESK_PARTS MIC_PARTS
 
-_signal_pause() {
-    PAUSE_REQUESTED=1
-}
-
 _seg_paths() {
     VIDEO_TMP="$OUTDIR/.tmp_vid_${TIMESTAMP}_${SEG}.mkv"
     DESK_TMP="$OUTDIR/.tmp_desk_${TIMESTAMP}_${SEG}.wav"
@@ -556,12 +551,12 @@ _start_segment() {
             IFS=', ' read -r X Y WH <<< "$GEOMETRY"
             # Reescalar coordenadas a píxeles físicos si la pantalla usa escalado fractional en Hyprland
             MONITOR_SCALE=$(echo "$HYPRCTL_MONITORS" | jq -r '.[] | select(.focused==true) | .scale' 2>/dev/null)
-            if [ -n "$MONITOR_SCALE" ] && [ "$(echo "$MONITOR_SCALE != 1.0" | bc -l 2>/dev/null)" -eq 1 2>/dev/null ]; then
+            if [ -n "$MONITOR_SCALE" ] && awk -v s="$MONITOR_SCALE" 'BEGIN{exit !(s+0 != 1.0)}'; then
                 IFS='x' read -r W H <<< "$WH"
-                X=$(echo "($X * $MONITOR_SCALE + 0.5) / 1" | bc)
-                Y=$(echo "($Y * $MONITOR_SCALE + 0.5) / 1" | bc)
-                W=$(echo "($W * $MONITOR_SCALE + 0.5) / 1" | bc)
-                H=$(echo "($H * $MONITOR_SCALE + 0.5) / 1" | bc)
+                X=$(awk -v v="$X" -v s="$MONITOR_SCALE" 'BEGIN{printf "%d", v*s+0.5}')
+                Y=$(awk -v v="$Y" -v s="$MONITOR_SCALE" 'BEGIN{printf "%d", v*s+0.5}')
+                W=$(awk -v v="$W" -v s="$MONITOR_SCALE" 'BEGIN{printf "%d", v*s+0.5}')
+                H=$(awk -v v="$H" -v s="$MONITOR_SCALE" 'BEGIN{printf "%d", v*s+0.5}')
                 WH="${W}x${H}"
             fi
             gsr_source_args=( -w "region" -region "${WH}+${X}+${Y}" )
@@ -730,7 +725,6 @@ echo "   Toggle pausa:  kill -USR1 \$(cat $PID_FILE)"
 echo ""
 
 _write_status
-trap _signal_pause USR1
 
 # ── Concat helper ──
 _concat_parts() {
