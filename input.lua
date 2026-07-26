@@ -13,6 +13,8 @@ hl.config({
 
         touchpad = {
             natural_scroll = false,
+            tap_to_click = true,
+            disable_while_typing = true,
         },
     },
 })

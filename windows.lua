@@ -3,6 +3,7 @@ hl.config({
     xwayland  = { force_zero_scaling = true },
     misc = {
         enable_anr_dialog = false,
+        enable_swallow = true,
     },
 })
 
