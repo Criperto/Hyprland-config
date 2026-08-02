@@ -472,34 +472,73 @@ PACTL_SOURCES="$(pactl list short sources 2>/dev/null)"
 # Resolver monitor source PulseAudio (una vez — reutilizado en cada segmento)
 MONITOR=""
 if [ "$NO_AUDIO" -eq 0 ]; then
-    SINK="$AUDIO_SINK"
-    if [ "$SINK" = "default" ] || [ -z "$SINK" ]; then
-        SINK="$(pactl get-default-sink 2>/dev/null)"
-    fi
-    if [ -n "$SINK" ] && echo "$PACTL_SOURCES" | awk '{print $2}' | grep -Fxq "${SINK}.monitor"; then
-        MONITOR="${SINK}.monitor"
-    fi
-    if [ -z "$MONITOR" ]; then
-        echo "Warning: No se encontró monitor source válido; continúo sin audio de escritorio."
-        NO_AUDIO=1
-        NA_REASON="fallback: sin monitor source"
+    if [ "$RECORDER" = "gpu-screen-recorder" ]; then
+        if [ "$AUDIO_SINK" = "default" ] || [ -z "$AUDIO_SINK" ]; then
+            MONITOR="default_output"
+        else
+            if echo "$PACTL_SOURCES" | awk '{print $2}' | grep -Fxq "${AUDIO_SINK}.monitor"; then
+                MONITOR="${AUDIO_SINK}.monitor"
+            elif echo "$PACTL_SOURCES" | awk '{print $2}' | grep -Fxq "$AUDIO_SINK"; then
+                MONITOR="$AUDIO_SINK"
+            else
+                MONITOR="default_output"
+            fi
+        fi
+    else
+        SINK="$AUDIO_SINK"
+        if [ "$SINK" = "default" ] || [ -z "$SINK" ]; then
+            SINK="$(pactl get-default-sink 2>/dev/null)"
+        fi
+        if [ -n "$SINK" ] && echo "$PACTL_SOURCES" | awk '{print $2}' | grep -Fxq "${SINK}.monitor"; then
+            MONITOR="${SINK}.monitor"
+        elif [ -n "$SINK" ] && echo "$PACTL_SOURCES" | awk '{print $2}' | grep -Fxq "$SINK"; then
+            MONITOR="$SINK"
+        else
+            local fallback_mon
+            fallback_mon=$(echo "$PACTL_SOURCES" | awk '{print $2}' | grep '\.monitor$' | head -1)
+            if [ -n "$fallback_mon" ]; then
+                MONITOR="$fallback_mon"
+            else
+                MONITOR="@DEFAULT_SINK@.monitor"
+            fi
+        fi
+        if [ -z "$MONITOR" ]; then
+            echo "Warning: No se encontró monitor source válido; continúo sin audio de escritorio."
+            NO_AUDIO=1
+            NA_REASON="fallback: sin monitor source"
+        fi
     fi
 fi
 
 # Resolver mic source PulseAudio (evita problemas reapertura ALSA entre segs)
 MIC_SOURCE=""
 if [ "$USE_MIC" -eq 1 ]; then
-    if [ "$MIC_DEV" = "default" ]; then
-        MIC_SOURCE="$(pactl get-default-source 2>/dev/null)"
-    else
-        if echo "$PACTL_SOURCES" | awk '{print $2}' | grep -Fxq "$MIC_DEV"; then
-            MIC_SOURCE="$MIC_DEV"
+    if [ "$RECORDER" = "gpu-screen-recorder" ]; then
+        if [ "$MIC_DEV" = "default" ] || [ -z "$MIC_DEV" ]; then
+            MIC_SOURCE="default_input"
+        else
+            if echo "$PACTL_SOURCES" | awk '{print $2}' | grep -Fxq "$MIC_DEV"; then
+                MIC_SOURCE="$MIC_DEV"
+            else
+                MIC_SOURCE="default_input"
+            fi
         fi
-    fi
-    if [ -z "$MIC_SOURCE" ] || ! echo "$PACTL_SOURCES" | awk '{print $2}' | grep -Fxq "$MIC_SOURCE"; then
-        echo "Warning: No se encontró mic source PulseAudio válido (MIC_DEV=$MIC_DEV); continúo sin -mic."
-        USE_MIC=0
-        MIC_REASON="fallback: sin mic source pulse"
+    else
+        if [ "$MIC_DEV" = "default" ] || [ -z "$MIC_DEV" ]; then
+            MIC_SOURCE="$(pactl get-default-source 2>/dev/null)"
+        else
+            if echo "$PACTL_SOURCES" | awk '{print $2}' | grep -Fxq "$MIC_DEV"; then
+                MIC_SOURCE="$MIC_DEV"
+            fi
+        fi
+        if [ -z "$MIC_SOURCE" ]; then
+            MIC_SOURCE="$(echo "$PACTL_SOURCES" | awk '{print $2}' | grep -v '\.monitor$' | head -1)"
+        fi
+        if [ -z "$MIC_SOURCE" ]; then
+            echo "Warning: No se encontró mic source PulseAudio válido (MIC_DEV=$MIC_DEV); continúo sin -mic."
+            USE_MIC=0
+            MIC_REASON="fallback: sin mic source pulse"
+        fi
     fi
 fi
 
@@ -733,20 +772,36 @@ _concat_parts() {
     if [ $# -eq 1 ]; then
         # Un solo segmento — mover directo (optimización del mismo sistema de archivos)
         [ "$1" = "$out" ] && return 0
+        if [ ! -f "$1" ]; then
+            echo "Error: El archivo de segmento '$1' no existe." >&2
+            return 1
+        fi
         mv -f "$1" "$out"
         return $?
     fi
     local list; list=$(mktemp) || { echo "Error: mktemp falló"; return 1; }
-    local f
-    for f in "$@"; do printf "file '%s'\n" "$f" >> "$list"; done
+    local f valid_count=0
+    for f in "$@"; do
+        if [ -f "$f" ]; then
+            printf "file '%s'\n" "$f" >> "$list"
+            valid_count=$((valid_count + 1))
+        fi
+    done
+    if [ "$valid_count" -eq 0 ]; then
+        rm -f "$list"
+        return 1
+    fi
     ffmpeg -nostdin -y -f concat -safe 0 -i "$list" -c copy "$out" </dev/null &>/dev/null
     local rc=$?
     rm -f "$list"
     return $rc
 }
 
+_CLEANUP_RUNNING=0
 cleanup() {
-    trap '' INT TERM USR1
+    [ "$_CLEANUP_RUNNING" -eq 1 ] && return 0
+    _CLEANUP_RUNNING=1
+    trap '' INT TERM HUP QUIT USR1
     # Restaurar terminal antes de cualquier otra cosa
     if [ -n "$TTY_FD" ]; then
         [ -n "$_TTY_SETTINGS" ] && stty "$_TTY_SETTINGS" <&3 2>/dev/null
