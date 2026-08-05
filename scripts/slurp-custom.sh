@@ -1,7 +1,7 @@
 #!/bin/bash
 source ~/.config/quickshell/scripts/i18n.sh
 
-FILE=~/Imágenes/Capturas\ de\ pantalla/$(date +'%d-%m-%Y_%H:%M:%S').png
+FILE="$HOME/Imágenes/Capturas de pantalla/$(date +'%d-%m-%Y_%H:%M:%S').png"
 TEMP_SCREENSHOT="${XDG_RUNTIME_DIR:-/run/user/1000}/qs_screengrab.png"
 
 # Asegurar la limpieza del archivo temporal de la RAM al salir
@@ -53,9 +53,10 @@ if [ -f "$FILE" ]; then
         ACTION=$(notify-send -a "${APP:-Captura}" "${TITLE:-Captura de área}" "${BODY:-Imagen guardada en el portapapeles}" \
             -i "$FILE" \
             -t 5000 \
-            --action="open=Abrir archivo")
+            --action="default=Abrir archivo")
+        ACTION=$(echo "$ACTION" | tr -d '[:space:]')
         case "$ACTION" in
-            "open") xdg-open "$FILE" &>/dev/null & ;;
+            "default"|"0") xdg-open "$FILE" &>/dev/null ;;
         esac
     ) &
 fi

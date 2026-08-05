@@ -952,9 +952,10 @@ cleanup() {
             (
                 ACTION=$(notify-send -a "${app_name:-Grabación}" "${title:-Grabación guardada}" "${body:-Grabación de pantalla guardada exitosamente}" \
                     -t 5000 \
-                    --action="open=Abrir archivo")
+                    --action="default=Abrir archivo")
+                ACTION=$(echo "$ACTION" | tr -d '[:space:]')
                 case "$ACTION" in
-                    "open") xdg-open "$final_file" &>/dev/null & ;;
+                    "default"|"0") xdg-open "$final_file" &>/dev/null ;;
                 esac
             ) &
         fi

@@ -14,9 +14,10 @@ if grim "$FILE" && wl-copy -t image/png < "$FILE"; then
         ACTION=$(notify-send -a "${APP:-Captura}" "${TITLE:-Captura guardada}" "${BODY:-Imagen guardada en el portapapeles y disco}" \
             -i "$FILE" \
             -t 5000 \
-            --action="open=Abrir archivo")
+            --action="default=Abrir archivo")
+        ACTION=$(echo "$ACTION" | tr -d '[:space:]')
         case "$ACTION" in
-            "open") xdg-open "$FILE" &>/dev/null & ;;
+            "default"|"0") xdg-open "$FILE" &>/dev/null ;;
         esac
     ) &
 fi
