@@ -4,27 +4,28 @@ local mainMod = "SUPER"
 -- 1. PROGRAMAS DEL SISTEMA (Quickshell & Scripts)
 -- =============================================================================
 local sys_prog = {
-    qsreload              = "qs-reload",
-    overview              = "qs ipc call overview toggle",
-    menu                  = "qs ipc call panel launcher",
-    generalMenu           = "bash ~/.config/quickshell/scripts/general-menu.sh",
-    clipboard             = "qs ipc call panel clipboard",
-    mixer                 = "qs ipc call mixer open",
-    configApp             = "qs ipc call configApp toggle",
-    gameoverlay           = "qs ipc call gameOverlay toggle",
-    wallpaper             = "qs -p ~/.config/quickshell/wallpaper_selector/wallpaper-picker.qml",
-    emojiPicker           = "qs -p ~/.config/quickshell/emoji_picker/emoji-picker.qml",
-    wlogout               = "qs -p ~/.config/quickshell/wlogout/shell.qml",
-    anime                 = "env QT_FORCE_HTTP1_1=1 qs -p ~/.config/quickshell/anime/shell.qml",
-    screenshot            = "~/.config/hypr/scripts/screenshot.sh",
-    screenshotcut         = "~/.config/hypr/scripts/slurp-custom.sh",
-    screenrecord          = "~/.config/hypr/scripts/record-toggle.sh",
-    screenrecord_region   = "~/.config/hypr/scripts/record-toggle.sh --region",
-    quickFileManager      = "~/.config/quickshell/scripts/file-explorer.sh",
-    lock                  = "loginctl lock-session",
-    config                = "bash ~/.config/quickshell/scripts/general-menu.sh show_config_hyprland",
-    quickTerminal         = [[CUSTOM_FORMAT="f" CUSTOM_EXEC_CMD='fish -c "$1 &"' CUSTOM_PLACEHOLDER="Ejecutar..." CUSTOM_ICON="terminal.svg" qs -p ~/.config/quickshell/launcher/custom-launcher.qml]],
-    viewer                = "qs -p ~/.config/quickshell/shortcuts_viewer/shortcuts-viewer.qml"
+	qsreload = "qs-reload",
+	overview = "qs ipc call overview toggle",
+	menu = "qs ipc call panel launcher",
+	generalMenu = "bash ~/.config/quickshell/scripts/general-menu.sh",
+	clipboard = "qs ipc call panel clipboard",
+	mixer = "qs ipc call mixer open",
+	configApp = "qs ipc call configApp toggle",
+	gameoverlay = "qs ipc call gameOverlay toggle",
+	wallpaper = "qs -p ~/.config/quickshell/wallpaper_selector/wallpaper-picker.qml",
+	emojiPicker = "qs -p ~/.config/quickshell/emoji_picker/emoji-picker.qml",
+	wlogout = "qs -p ~/.config/quickshell/wlogout/shell.qml",
+	anime = "env QT_FORCE_HTTP1_1=1 qs -p ~/.config/quickshell/anime/shell.qml",
+	screenshot = "~/.config/hypr/scripts/screenshot.sh",
+	screenshotcut = "~/.config/hypr/scripts/slurp-custom.sh",
+	screenrecord = "~/.config/hypr/scripts/record-toggle.sh",
+	screenrecord_region = "~/.config/hypr/scripts/record-toggle.sh --region",
+	quickFileManager = "~/.config/quickshell/scripts/file-explorer.sh",
+	lock = "loginctl lock-session",
+	config = "bash ~/.config/quickshell/scripts/general-menu.sh show_config_hyprland",
+	quickTerminal = [[CUSTOM_FORMAT="f" CUSTOM_EXEC_CMD='fish -c "$1 &"' CUSTOM_PLACEHOLDER="Ejecutar..." CUSTOM_ICON="terminal.svg" qs -p ~/.config/quickshell/launcher/custom-launcher.qml]],
+	viewer = "qs -p ~/.config/quickshell/shortcuts_viewer/shortcuts-viewer.qml",
+	sidepanel = "qs ipc call panel sidepanel",
 }
 
 -- =============================================================================
@@ -35,113 +36,112 @@ local sys_prog = {
 
 -- Controles del entorno Quickshell
 --Name: "config.shortcuts.launcher"
-hl.bind("ALT + space",                  hl.dsp.exec_cmd(sys_prog.menu))
+hl.bind("ALT + space", hl.dsp.exec_cmd(sys_prog.menu))
 --Name: "config.shortcuts.general_menu"
-hl.bind(mainMod .. " + X",              hl.dsp.exec_cmd(sys_prog.generalMenu)) 
+hl.bind(mainMod .. " + X", hl.dsp.exec_cmd(sys_prog.generalMenu))
 --Name: "config.shortcuts.wallpaper"
-hl.bind(mainMod .. " + B",              hl.dsp.exec_cmd(sys_prog.wallpaper))
+hl.bind(mainMod .. " + B", hl.dsp.exec_cmd(sys_prog.wallpaper))
 --Name: "config.shortcuts.gameoverlay"
-hl.bind(mainMod .. " + G",              hl.dsp.exec_cmd(sys_prog.gameoverlay))
+hl.bind(mainMod .. " + G", hl.dsp.exec_cmd(sys_prog.gameoverlay))
+--Name: "config.shortcuts.sidepanel"
+hl.bind(mainMod .. " + Q", hl.dsp.exec_cmd(sys_prog.sidepanel))
 --Name: "config.shortcuts.configapp"
-hl.bind(mainMod .. " + I",              hl.dsp.exec_cmd(sys_prog.configApp))
+hl.bind(mainMod .. " + I", hl.dsp.exec_cmd(sys_prog.configApp))
 --Name: "config.shortcuts.config"
-hl.bind(mainMod .. " + SHIFT + I",      hl.dsp.exec_cmd(sys_prog.config))
+hl.bind(mainMod .. " + SHIFT + I", hl.dsp.exec_cmd(sys_prog.config))
 --Name: "config.shortcuts.lock"
-hl.bind(mainMod .. " + L",              hl.dsp.exec_cmd(sys_prog.lock))
+hl.bind(mainMod .. " + L", hl.dsp.exec_cmd(sys_prog.lock))
 --Name: "config.shortcuts.emojipicker"
-hl.bind(mainMod .. " + period",         hl.dsp.exec_cmd(sys_prog.emojiPicker))
+hl.bind(mainMod .. " + period", hl.dsp.exec_cmd(sys_prog.emojiPicker))
 --Name: "config.shortcuts.clipboard"
-hl.bind(mainMod .. " + V",              hl.dsp.exec_cmd(sys_prog.clipboard))
+hl.bind(mainMod .. " + V", hl.dsp.exec_cmd(sys_prog.clipboard))
 --Name: "config.shortcuts.mixer"
-hl.bind(mainMod .. " + CTRL + V",      hl.dsp.exec_cmd(sys_prog.mixer))
+hl.bind(mainMod .. " + CTRL + V", hl.dsp.exec_cmd(sys_prog.mixer))
 --Name: "config.shortcuts.qsreload"
-hl.bind(mainMod .. " + CTRL + ALT + R",     hl.dsp.exec_cmd(sys_prog.qsreload))
+hl.bind(mainMod .. " + CTRL + ALT + R", hl.dsp.exec_cmd(sys_prog.qsreload))
 --Name: "config.shortcuts.quickterminal"
 hl.bind(mainMod .. " + SHIFT + RETURN", hl.dsp.exec_cmd(sys_prog.quickTerminal))
 --Name: "config.shortcuts.wlogout"
-hl.bind(mainMod .. " + Escape",          hl.dsp.exec_cmd(sys_prog.wlogout))
+hl.bind(mainMod .. " + Escape", hl.dsp.exec_cmd(sys_prog.wlogout))
 --Name: "config.shortcuts.anime"
-hl.bind(mainMod .. " + A",            hl.dsp.exec_cmd(sys_prog.anime))
+hl.bind(mainMod .. " + A", hl.dsp.exec_cmd(sys_prog.anime))
 
 -- Lanzador del Visor de Atajos (WIN + /)
 --Name: "config.shortcuts.viewer"
-hl.bind(mainMod .. " + slash",          hl.dsp.exec_cmd(sys_prog.viewer))
+hl.bind(mainMod .. " + slash", hl.dsp.exec_cmd(sys_prog.viewer))
 
 -- Grabaciones y Capturas
 --Name: "config.shortcuts.screenrecord"
-hl.bind(mainMod .. " + R",              hl.dsp.exec_cmd(sys_prog.screenrecord))
+hl.bind(mainMod .. " + R", hl.dsp.exec_cmd(sys_prog.screenrecord))
 --Name: "config.shortcuts.screenrecord_region"
-hl.bind(mainMod .. " + SHIFT + R",      hl.dsp.exec_cmd(sys_prog.screenrecord_region))
+hl.bind(mainMod .. " + SHIFT + R", hl.dsp.exec_cmd(sys_prog.screenrecord_region))
 --Name: "config.shortcuts.quickfilemanager"
-hl.bind(mainMod .. " + SHIFT + E",     hl.dsp.exec_cmd(sys_prog.quickFileManager))
+hl.bind(mainMod .. " + SHIFT + E", hl.dsp.exec_cmd(sys_prog.quickFileManager))
 --Name: "config.shortcuts.screenshot"
-hl.bind("Print",                    hl.dsp.exec_cmd(sys_prog.screenshot))
+hl.bind("Print", hl.dsp.exec_cmd(sys_prog.screenshot))
 --Name: "config.shortcuts.screenshotcut"
 hl.bind(mainMod .. " + SHIFT + S", hl.dsp.exec_cmd(sys_prog.screenshotcut))
-
 
 --Title: common.categories.window_management
 
 -- Gestión de Ventanas en Mosaico / Flotantes
 --Name: "config.shortcuts.togglesplit"
-hl.bind(mainMod .. " + J",         hl.dsp.layout("togglesplit"))
+hl.bind(mainMod .. " + J", hl.dsp.layout("togglesplit"))
 --Name: "config.shortcuts.pseudo"
-hl.bind(mainMod .. " + P",         hl.dsp.window.pseudo())
+hl.bind(mainMod .. " + P", hl.dsp.window.pseudo())
 --Name: "config.shortcuts.close"
-hl.bind(mainMod .. " + W",         hl.dsp.window.close())
+hl.bind(mainMod .. " + W", hl.dsp.window.close())
 --Name: "config.shortcuts.float"
 hl.bind(mainMod .. " + SHIFT + F", hl.dsp.window.float({ action = "toggle" }))
 --Name: "config.shortcuts.kill"
 hl.bind(mainMod .. " + SHIFT + W", hl.dsp.window.kill())
 
-
 --Title: common.categories.focus_management
 
 -- Movimiento de Foco Direccional
 --Name: "config.shortcuts.focus_down"
-hl.bind(mainMod .. " + down",  hl.dsp.focus({ direction = "down" }))
+hl.bind(mainMod .. " + down", hl.dsp.focus({ direction = "down" }))
 --Name: "config.shortcuts.focus_left"
-hl.bind(mainMod .. " + left",  hl.dsp.focus({ direction = "left" }))
+hl.bind(mainMod .. " + left", hl.dsp.focus({ direction = "left" }))
 --Name: "config.shortcuts.focus_right"
 hl.bind(mainMod .. " + right", hl.dsp.focus({ direction = "right" }))
 --Name: "config.shortcuts.focus_up"
-hl.bind(mainMod .. " + up",    hl.dsp.focus({ direction = "up" }))
+hl.bind(mainMod .. " + up", hl.dsp.focus({ direction = "up" }))
 
 -- Arrastrar y redimensionar con mouse
 --Name: "config.shortcuts.drag"
-hl.bind(mainMod .. " + mouse:272", hl.dsp.window.drag(),   { mouse = true })
+hl.bind(mainMod .. " + mouse:272", hl.dsp.window.drag(), { mouse = true })
 --Name: "config.shortcuts.resize"
 hl.bind(mainMod .. " + mouse:273", hl.dsp.window.resize(), { mouse = true })
-
 
 --Title: common.categories.workspace_management
 
 -- Gestión de Escritorios (Workspaces)
 --Name: "config.shortcuts.overview"
-hl.bind(mainMod .. " + Tab",         hl.dsp.exec_cmd(sys_prog.overview))
+hl.bind(mainMod .. " + Tab", hl.dsp.exec_cmd(sys_prog.overview))
 --Name: "config.shortcuts.workspace_next"
-hl.bind(mainMod .. " + CTRL + Tab",  hl.dsp.focus({ workspace = "e+1" }))
+hl.bind(mainMod .. " + CTRL + Tab", hl.dsp.focus({ workspace = "e+1" }))
 --Name: "config.shortcuts.workspace_prev"
 hl.bind(mainMod .. " + SHIFT + Tab", hl.dsp.focus({ workspace = "e-1" }))
 
 -- Alt+Tab estilo Windows (TabCycle)
 --Name: "config.shortcuts.tabcycle_next"
-hl.bind("ALT + Tab",         hl.dsp.exec_cmd("qs ipc call tabcycle next"))
+hl.bind("ALT + Tab", hl.dsp.exec_cmd("qs ipc call tabcycle next"))
 --Name: "config.shortcuts.tabcycle_prev"
 hl.bind("ALT + SHIFT + Tab", hl.dsp.exec_cmd("qs ipc call tabcycle prev"))
 
 -- Bucle dinámico para los workspaces 1-10
 for i = 1, 10 do
-    local key = tostring(i % 10)
-    hl.bind(mainMod .. " + " .. key,         hl.dsp.focus({ workspace = i }))
-    hl.bind(mainMod .. " + SHIFT + " .. key, hl.dsp.window.move({ workspace = i }))
+	local key = tostring(i % 10)
+	hl.bind(mainMod .. " + " .. key, hl.dsp.focus({ workspace = i }))
+	hl.bind(mainMod .. " + SHIFT + " .. key, hl.dsp.window.move({ workspace = i }))
 end
 
 -- Scroll de workspaces con el mouse
 --Name: "config.shortcuts.workspace_prev"
 hl.bind(mainMod .. " + mouse_down", hl.dsp.focus({ workspace = "e-1" }))
 --Name: "config.shortcuts.workspace_next"
-hl.bind(mainMod .. " + mouse_up",   hl.dsp.focus({ workspace = "e+1" }))
+hl.bind(mainMod .. " + mouse_up", hl.dsp.focus({ workspace = "e+1" }))
 
 -- =============================================================================
 -- CONTROLES MULTIMEDIA & AUDIO
@@ -150,26 +150,38 @@ hl.bind(mainMod .. " + mouse_up",   hl.dsp.focus({ workspace = "e+1" }))
 --Title: common.categories.media
 
 --Name: "config.shortcuts.audio_lower"
-hl.bind("XF86AudioLowerVolume", hl.dsp.exec_cmd(os.getenv("HOME") .. "/.config/hypr/scripts/audio-step.sh down"), { locked = true, repeating = true })
+hl.bind(
+	"XF86AudioLowerVolume",
+	hl.dsp.exec_cmd(os.getenv("HOME") .. "/.config/hypr/scripts/audio-step.sh down"),
+	{ locked = true, repeating = true }
+)
 --Name: "config.shortcuts.audio_mute"
-hl.bind("XF86AudioMute",        hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"),                     { locked = true, repeating = true })
+hl.bind(
+	"XF86AudioMute",
+	hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"),
+	{ locked = true, repeating = true }
+)
 --Name: "config.shortcuts.audio_raise"
-hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd(os.getenv("HOME") .. "/.config/hypr/scripts/audio-step.sh up"),   { locked = true, repeating = true })
+hl.bind(
+	"XF86AudioRaiseVolume",
+	hl.dsp.exec_cmd(os.getenv("HOME") .. "/.config/hypr/scripts/audio-step.sh up"),
+	{ locked = true, repeating = true }
+)
 --Name: "config.shortcuts.audio_stop"
-hl.bind("XF86AudioStop",        hl.dsp.exec_cmd("playerctl stop"))
+hl.bind("XF86AudioStop", hl.dsp.exec_cmd("playerctl stop"))
 
 --Name: "config.shortcuts.audio_next"
-hl.bind("XF86AudioNext",  hl.dsp.exec_cmd("playerctl next"),        { locked = true })
+hl.bind("XF86AudioNext", hl.dsp.exec_cmd("playerctl next"), { locked = true })
 --Name: "config.shortcuts.audio_pause"
-hl.bind("XF86AudioPause", hl.dsp.exec_cmd("playerctl play-pause"),  { locked = true })
+hl.bind("XF86AudioPause", hl.dsp.exec_cmd("playerctl play-pause"), { locked = true })
 --Name: "config.shortcuts.audio_play"
-hl.bind("XF86AudioPlay",  hl.dsp.exec_cmd("playerctl play-pause"),  { locked = true })
+hl.bind("XF86AudioPlay", hl.dsp.exec_cmd("playerctl play-pause"), { locked = true })
 --Name: "config.shortcuts.audio_prev"
-hl.bind("XF86AudioPrev",  hl.dsp.exec_cmd("playerctl previous"),    { locked = true })
+hl.bind("XF86AudioPrev", hl.dsp.exec_cmd("playerctl previous"), { locked = true })
 
 -- Submapa de seguridad para la grabación de atajos
 hl.define_submap("disabled_binds", function()
-    hl.bind("Escape", hl.dsp.submap("reset"))
+	hl.bind("Escape", hl.dsp.submap("reset"))
 end)
 
 -- Alt release (liberación) sobre Alt_L/Alt_R: notifica al singleton TabCycle
