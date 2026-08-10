@@ -26,7 +26,7 @@ hl.env("XDG_SESSION_TYPE",    "wayland")
 hl.env("XDG_SESSION_DESKTOP", "Hyprland")
 hl.env("XDG_MENU_PREFIX",     "plasma-")
 
-hl.env("SUDO_ASKPASS", os.getenv("HOME") .. "/.config/quickshell/polkit/asksudo")
+hl.env("SUDO_ASKPASS", os.getenv("HOME") .. "/.config/quickshell/modules/polkit/asksudo")
 hl.env("QML_IMPORT_PATH", os.getenv("HOME") .. "/.config")
 -- hl.env("QSG_NO_VSYNC", "1")
 
