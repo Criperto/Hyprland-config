@@ -23,7 +23,7 @@ local sys_prog = {
 	quickFileManager = "~/.config/quickshell/scripts/file-explorer.sh",
 	lock = "loginctl lock-session",
 	config = "bash ~/.config/quickshell/scripts/general-menu.sh show_config_hyprland",
-	quickTerminal = [[CUSTOM_FORMAT="f" CUSTOM_EXEC_CMD='fish -c "$1 &"' CUSTOM_PLACEHOLDER="Ejecutar..." CUSTOM_ICON="terminal.svg" qs -p ~/.config/quickshell/launcher/custom-launcher.qml]],
+	quickTerminal = [[CUSTOM_FORMAT="f" CUSTOM_EXEC_CMD='fish -c "$1 &"' CUSTOM_PLACEHOLDER="Ejecutar..." CUSTOM_ICON="terminal.svg" qs -p ~/.config/quickshell/modules/launcher/custom-launcher.qml]],
 	viewer = "qs -p ~/.config/quickshell/shortcuts_viewer/shortcuts-viewer.qml",
 	sidepanel = "qs ipc call panel sidepanel",
 }
