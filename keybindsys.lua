@@ -188,3 +188,13 @@ end)
 -- para cerrar overview + reset state. Al estar a nivel raíz se re-registra en cada reload.
 hl.exec_cmd("hyprctl keyword bindrn ', Alt_L, exec, qs ipc call tabcycle release'")
 hl.exec_cmd("hyprctl keyword bindrn ', Alt_R, exec, qs ipc call tabcycle release'")
+
+-- Super press/release: notifica a Quickshell para mostrar números de workspaces al mantener SUPER
+hl.bind("Super_L", hl.dsp.exec_cmd("qs ipc call panel setSuperPressed true"), { non_consuming = true })
+hl.bind("Super_L", hl.dsp.exec_cmd("qs ipc call panel setSuperPressed false"), { release = true, non_consuming = true })
+hl.bind("SUPER + Super_L", hl.dsp.exec_cmd("qs ipc call panel setSuperPressed false"), { release = true, non_consuming = true })
+hl.bind("Super_R", hl.dsp.exec_cmd("qs ipc call panel setSuperPressed true"), { non_consuming = true })
+hl.bind("Super_R", hl.dsp.exec_cmd("qs ipc call panel setSuperPressed false"), { release = true, non_consuming = true })
+hl.bind("SUPER + Super_R", hl.dsp.exec_cmd("qs ipc call panel setSuperPressed false"), { release = true, non_consuming = true })
+
+

@@ -10,10 +10,10 @@ local mainMod = "SUPER"
 hl.bind(mainMod .. " + RETURN", hl.dsp.exec_cmd("kitty -e fish"))
 --Name: "config.shortcuts.filemanager"
 hl.bind(mainMod .. " + E",              hl.dsp.exec_cmd("pcmanfm-qt"))
---Name: "config.shortcuts.browser"
-hl.bind(mainMod .. " + Z",             hl.dsp.exec_cmd("zen-browser"))
---Name: "config.shortcuts.taskmanager" --CustomName: "a"
-hl.bind("CTRL + SHIFT + Escape",        hl.dsp.exec_cmd("kitty --title btm btm"))
+--Name: "config.shortcuts.browser" --CustomName: "Abrir navegador web."
+hl.bind(mainMod .. " + Z", hl.dsp.exec_cmd("flatpak run app.zen_browser.zen"))
+--Name: "config.shortcuts.taskmanager" --CustomName: "administrador de tareas"
+hl.bind("CTRL + SHIFT + Escape", hl.dsp.exec_cmd("kitty --title btm btm"))
 
 -- Teclas de hardware / XF86
 --Name: "config.shortcuts.calculator"
