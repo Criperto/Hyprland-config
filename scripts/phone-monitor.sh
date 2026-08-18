@@ -3,8 +3,9 @@
 # phone-monitor.sh — Segundo monitor virtual para Celular / Tablet en Hyprland
 # ─────────────────────────────────────────────────────────────────────────────
 # Uso:
-#   ~/.config/hypr/scripts/phone-monitor.sh             # Resolución 1920x1080
-#   ~/.config/hypr/scripts/phone-monitor.sh 1280x720   # Resolución custom
+#   ~/.config/hypr/scripts/phone-monitor.sh                      # 1920x1080, escala 1.5, pos 210x1050
+#   ~/.config/hypr/scripts/phone-monitor.sh 1920x1080 1.25       # Custom escala
+#   ~/.config/hypr/scripts/phone-monitor.sh 1920x1080 1.5 0x0    # Custom posición
 # ─────────────────────────────────────────────────────────────────────────────
 
 set -euo pipefail
@@ -13,7 +14,8 @@ OUTPUT_NAME="HEADLESS-1"
 PORT=5900
 RES="${1:-1920x1080}"
 HZ="60"
-SCALE="1"
+SCALE="${2:-1.5}"
+POS="${3:-210x1050}"
 
 # ── Colores ───────────────────────────────────────────────────────────────────
 RED='\033[0;31m'
@@ -34,17 +36,6 @@ fi
 if ! command -v hyprctl >/dev/null 2>&1; then
     echo -e "${RED}${BOLD}✗ Error: No se encontró 'hyprctl'. Este script requiere Hyprland.${RESET}"
     exit 1
-fi
-
-# ── Obtener geometría del monitor actual para ubicar el nuevo a la derecha ────
-MAIN_MON_WIDTH=1680
-if command -v jq >/dev/null 2>&1; then
-    MON_INFO=$(hyprctl monitors -j 2>/dev/null || true)
-    if [[ -n "$MON_INFO" && "$MON_INFO" != "[]" ]]; then
-        PRIMARY_W=$(echo "$MON_INFO" | jq '.[0].width // 1680' 2>/dev/null || echo "1680")
-        PRIMARY_X=$(echo "$MON_INFO" | jq '.[0].x // 0' 2>/dev/null || echo "0")
-        MAIN_MON_WIDTH=$((PRIMARY_X + PRIMARY_W))
-    fi
 fi
 
 # ── Limpieza preventiva de instancias previas ─────────────────────────────────
@@ -70,8 +61,8 @@ trap cleanup EXIT INT TERM HUP
 echo -e "${CYAN}${BOLD}Creando monitor virtual ${OUTPUT_NAME}...${RESET}"
 hyprctl output create headless "$OUTPUT_NAME" >/dev/null
 
-# Configurar resolución y posición (a la derecha de la pantalla principal)
-hyprctl keyword monitor "${OUTPUT_NAME},${RES}@${HZ},${MAIN_MON_WIDTH}x0,${SCALE}" >/dev/null
+# Configurar resolución, posición (abajo centrada 210x1050) y escala (1.5)
+hyprctl keyword monitor "${OUTPUT_NAME},${RES}@${HZ},${POS},${SCALE}" >/dev/null
 
 # ── Obtener IP Local de la PC ─────────────────────────────────────────────────
 LOCAL_IP=$(ip -4 addr show | grep -oP '(?<=inet\s)\d+(\.\d+){3}' | grep -v '127.0.0.1' | head -n 1 || echo "127.0.0.1")
@@ -98,7 +89,7 @@ echo -e "${GREEN}${BOLD}══════════════════�
 echo -e "${GREEN}${BOLD}  📱 SEGUNDO MONITOR VIRTUAL ACTIVO — CONEXIÓN DESDE CELULAR/TABLET   ${RESET}"
 echo -e "${GREEN}${BOLD}══════════════════════════════════════════════════════════════════════${RESET}"
 echo -e "  Monitor:     ${BOLD}${OUTPUT_NAME}${RESET} (${RES}@${HZ}Hz)"
-echo -e "  Posición:    ${DIM}A la derecha de tu pantalla (${MAIN_MON_WIDTH}x0)${RESET}"
+echo -e "  Posición:    ${DIM}Abajo centrado (${POS}), Escala: ${SCALE}${RESET}"
 echo ""
 echo -e "  👉 ${BOLD}Opción 1: Por Wi-Fi (ambos en la misma red Wi-Fi):${RESET}"
 echo -e "     Dirección:  ${GREEN}${BOLD}${LOCAL_IP}:${PORT}${RESET}   ${DIM}(sin contraseña)${RESET}"
