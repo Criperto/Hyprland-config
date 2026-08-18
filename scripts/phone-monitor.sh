@@ -6,113 +6,81 @@
 #   ~/.config/hypr/scripts/phone-monitor.sh                      # 1920x1080, escala 1.5, pos 210x1050
 #   ~/.config/hypr/scripts/phone-monitor.sh 1920x1080 1.25       # Custom escala
 #   ~/.config/hypr/scripts/phone-monitor.sh 1920x1080 1.5 0x0    # Custom posición
+#   ~/.config/hypr/scripts/phone-monitor.sh --stop               # Detener monitor activo
 # ─────────────────────────────────────────────────────────────────────────────
 
 set -euo pipefail
 
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 OUTPUT_NAME="HEADLESS-1"
 PORT=5900
 RES="${1:-1920x1080}"
-HZ="60"
 SCALE="${2:-1.5}"
 POS="${3:-210x1050}"
 
-# ── Colores ───────────────────────────────────────────────────────────────────
-RED='\033[0;31m'
-GREEN='\033[0;32m'
-YELLOW='\033[0;33m'
-CYAN='\033[0;36m'
-BOLD='\033[1m'
-DIM='\033[2m'
-RESET='\033[0m'
+# ── Manejo de bandera --stop ──────────────────────────────────────────────────
+if [[ "${1:-}" == "--stop" || "${1:-}" == "stop" ]]; then
+    echo "Deteniendo monitor virtual..."
+    pkill -f "phone-monitor.py" 2>/dev/null || true
+    killall -9 wayvnc 2>/dev/null || true
+    hyprctl output remove "$OUTPUT_NAME" 2>/dev/null || true
+    echo "✓ Monitor virtual detenido."
+    exit 0
+fi
 
 # ── Validar dependencias ──────────────────────────────────────────────────────
 if ! command -v wayvnc >/dev/null 2>&1; then
-    echo -e "${RED}${BOLD}✗ Error: 'wayvnc' no está instalado.${RESET}"
-    echo -e "${DIM}  Instalalo con: sudo pacman -S wayvnc${RESET}"
+    echo -e "\033[0;31m\033[1m✗ Error: 'wayvnc' no está instalado.\033[0m"
+    echo -e "\033[2m  Instalalo con: sudo pacman -S wayvnc\033[0m"
     exit 1
 fi
 
 if ! command -v hyprctl >/dev/null 2>&1; then
-    echo -e "${RED}${BOLD}✗ Error: No se encontró 'hyprctl'. Este script requiere Hyprland.${RESET}"
+    echo -e "\033[0;31m\033[1m✗ Error: No se encontró 'hyprctl'. Este script requiere Hyprland.\033[0m"
     exit 1
 fi
 
-# ── Limpieza preventiva de instancias previas ─────────────────────────────────
-killall -9 wayvnc 2>/dev/null || true
-hyprctl output remove "$OUTPUT_NAME" 2>/dev/null || true
-
-# ── Función de limpieza al salir ──────────────────────────────────────────────
-cleanup() {
-    echo ""
-    echo -e "${YELLOW}${BOLD}⟳ Desconectando y limpiando monitor virtual...${RESET}"
-    
-    if [[ -n "${WAYVNC_PID:-}" ]] && kill -0 "$WAYVNC_PID" 2>/dev/null; then
-        kill "$WAYVNC_PID" 2>/dev/null || true
-    fi
-
-    hyprctl output remove "$OUTPUT_NAME" 2>/dev/null || true
-    echo -e "${GREEN}${BOLD}✓ Monitor virtual '$OUTPUT_NAME' removido exitosamente.${RESET}"
-}
-
-trap cleanup EXIT INT TERM HUP
-
-# ── Crear salida headless en Hyprland ─────────────────────────────────────────
-echo -e "${CYAN}${BOLD}Creando monitor virtual ${OUTPUT_NAME}...${RESET}"
-hyprctl output create headless "$OUTPUT_NAME" >/dev/null
-
-# Configurar resolución, posición (abajo centrada 210x1050) y escala (1.5)
-hyprctl keyword monitor "${OUTPUT_NAME},${RES}@${HZ},${POS},${SCALE}" >/dev/null
-
-# ── Obtener IP Local de la PC ─────────────────────────────────────────────────
-LOCAL_IP=$(ip -4 addr show | grep -oP '(?<=inet\s)\d+(\.\d+){3}' | grep -v '127.0.0.1' | head -n 1 || echo "127.0.0.1")
-
-# Detectar IP por USB Tethering si está activo (usb0 / rndis0)
+# ── Obtener IP Local y estado de USB ──────────────────────────────────────────
+LOCAL_IP=$(ip -4 addr show 2>/dev/null | grep -oP '(?<=inet\s)\d+(\.\d+){3}' | grep -v '127.0.0.1' | head -n 1 || echo "127.0.0.1")
 USB_IP=$(ip -4 addr show usb0 2>/dev/null | grep -oP '(?<=inet\s)\d+(\.\d+){3}' | head -n 1 || true)
-if [[ -z "$USB_IP" ]]; then
-    USB_IP=$(ip -4 addr show rndis0 2>/dev/null | grep -oP '(?<=inet\s)\d+(\.\d+){3}' | head -n 1 || true)
-fi
+[[ -z "$USB_IP" ]] && USB_IP=$(ip -4 addr show rndis0 2>/dev/null | grep -oP '(?<=inet\s)\d+(\.\d+){3}' | head -n 1 || true)
 
-# ── Configurar túnel ADB por USB si hay un dispositivo conectado ───────────────
 HAS_ADB=false
 if command -v adb >/dev/null 2>&1; then
     if timeout 1s adb devices 2>/dev/null | grep -qE "\bdevice\b"; then
-        if timeout 1s adb reverse tcp:"$PORT" tcp:"$PORT" >/dev/null 2>&1; then
-            HAS_ADB=true
-        fi
+        timeout 1s adb reverse tcp:"$PORT" tcp:"$PORT" >/dev/null 2>&1 && HAS_ADB=true || true
     fi
 fi
 
-# ── Banner de información de conexión ─────────────────────────────────────────
+# ── Lanzar daemon en segundo plano (disown) ───────────────────────────────────
+nohup python3 "$SCRIPT_DIR/phone-monitor.py" "$OUTPUT_NAME" "$PORT" "$RES" "$SCALE" "$POS" </dev/null >/dev/null 2>&1 &
+disown
+
+# ── Banner informativo en terminal ────────────────────────────────────────────
 echo ""
-echo -e "${GREEN}${BOLD}══════════════════════════════════════════════════════════════════════${RESET}"
-echo -e "${GREEN}${BOLD}  📱 SEGUNDO MONITOR VIRTUAL ACTIVO — CONEXIÓN DESDE CELULAR/TABLET   ${RESET}"
-echo -e "${GREEN}${BOLD}══════════════════════════════════════════════════════════════════════${RESET}"
-echo -e "  Monitor:     ${BOLD}${OUTPUT_NAME}${RESET} (${RES}@${HZ}Hz)"
-echo -e "  Posición:    ${DIM}Abajo centrado (${POS}), Escala: ${SCALE}${RESET}"
+echo -e "\033[0;32m\033[1m══════════════════════════════════════════════════════════════════════\033[0m"
+echo -e "\033[0;32m\033[1m  📱 SEGUNDO MONITOR VIRTUAL INICIADO EN SEGUNDO PLANO               \033[0m"
+echo -e "\033[0;32m\033[1m══════════════════════════════════════════════════════════════════════\033[0m"
+echo -e "  Monitor:     \033[1m${OUTPUT_NAME}\033[0m (${RES}@60Hz)"
+echo -e "  Posición:    \033[2mAbajo centrado (${POS}), Escala: ${SCALE}x\033[0m"
 echo ""
-echo -e "  👉 ${BOLD}Opción 1: Por Wi-Fi (ambos en la misma red Wi-Fi):${RESET}"
-echo -e "     Dirección:  ${GREEN}${BOLD}${LOCAL_IP}:${PORT}${RESET}   ${DIM}(sin contraseña)${RESET}"
+echo -e "  👉 \033[1mOpción 1: Por Wi-Fi (ambos en la misma red Wi-Fi):\033[0m"
+echo -e "     Dirección:  \033[0;32m\033[1m${LOCAL_IP}:${PORT}\033[0m   \033[2m(sin contraseña)\033[0m"
 echo ""
 if [[ -n "$USB_IP" ]]; then
-echo -e "  ⚡ ${BOLD}Opción 2: Por Anclaje USB (USB Tethering):${RESET}"
-echo -e "     Dirección:  ${CYAN}${BOLD}${USB_IP}:${PORT}${RESET}"
-echo ""
+    echo -e "  ⚡ \033[1mOpción 2: Por Anclaje USB (USB Tethering):\033[0m"
+    echo -e "     Dirección:  \033[0;36m\033[1m${USB_IP}:${PORT}\033[0m"
+    echo ""
 elif [[ "$HAS_ADB" == "true" ]]; then
-echo -e "  ⚡ ${BOLD}Opción 2: Por Cable USB (Túnel ADB Activo):${RESET}"
-echo -e "     Dirección:  ${CYAN}${BOLD}127.0.0.1:${PORT}${RESET} o ${CYAN}${BOLD}localhost:${PORT}${RESET}"
-echo ""
+    echo -e "  ⚡ \033[1mOpción 2: Por Cable USB (Túnel ADB Activo):\033[0m"
+    echo -e "     Dirección:  \033[0;36m\033[1m127.0.0.1:${PORT}\033[0m o \033[0;36m\033[1mlocalhost:${PORT}\033[0m"
+    echo ""
 else
-echo -e "  ⚡ ${BOLD}Opción 2: Por Cable USB:${RESET}"
-echo -e "     ${DIM}Activa 'Compartir internet por USB' o 'Depuración USB' para 0 lag.${RESET}"
-echo ""
+    echo -e "  ⚡ \033[1mOpción 2: Por Cable USB:\033[0m"
+    echo -e "     \033[2mActiva 'Compartir internet por USB' o 'Depuración USB' para 0 lag.\033[0m"
+    echo ""
 fi
-echo -e "  ${DIM}Presioná ${BOLD}Ctrl + C${RESET}${DIM} en esta terminal para desconectar y limpiar.${RESET}"
-echo -e "${GREEN}${BOLD}──────────────────────────────────────────────────────────────────────${RESET}"
+echo -e "  📌 \033[1mControl disponible en la bandeja del sistema (System Tray).\033[0m"
+echo -e "     \033[2mPodés hacer clic en el ícono de monitor para ver las IPs o desconectar.\033[0m"
+echo -e "\033[0;32m\033[1m──────────────────────────────────────────────────────────────────────\033[0m"
 echo ""
-
-# ── Iniciar wayvnc (sin render-cursor para evitar fallos en monitores headless) 
-wayvnc --max-fps=60 --output="$OUTPUT_NAME" 0.0.0.0 "$PORT" &
-WAYVNC_PID=$!
-
-wait "$WAYVNC_PID"
