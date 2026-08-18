@@ -69,6 +69,16 @@ elif [[ "$SELECTION" =~ ^([0-9]+),([0-9]+)[[:space:]]+([0-9]+)x([0-9]+)$ ]]; the
 fi
 
 if [ -f "$TARGET_IMG" ] && [ -n "$W" ] && [ -n "$H" ]; then
+    # Obtener la escala del monitor para convertir coordenadas lógicas a píxeles físicos
+    MON_SCALE=$(hyprctl monitors -j 2>/dev/null | jq -r ".[] | select(.name == \"$MONITOR\") | .scale" 2>/dev/null || echo 1)
+    [ -z "$MON_SCALE" ] || [ "$MON_SCALE" = "null" ] && MON_SCALE=1
+
+    # Escalar coordenadas y dimensiones al tamaño físico real del frame
+    X=$(awk "BEGIN {printf \"%.0f\", $X * $MON_SCALE}")
+    Y=$(awk "BEGIN {printf \"%.0f\", $Y * $MON_SCALE}")
+    W=$(awk "BEGIN {printf \"%.0f\", $W * $MON_SCALE}")
+    H=$(awk "BEGIN {printf \"%.0f\", $H * $MON_SCALE}")
+
     # Recortar la captura del monitor específico guardada en RAM y guardarla en la ruta final
     magick "$TARGET_IMG" -crop "${W}x${H}+${X}+${Y}" +repage "$FILE"
 fi
