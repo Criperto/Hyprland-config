@@ -1,19 +1,27 @@
 #!/bin/bash
-source ~/.config/quickshell/scripts/i18n.sh
+source ~/.config/quickshell/scripts/i18n.sh 2>/dev/null
 
 FILE="$HOME/Imágenes/Capturas de pantalla/$(date +'%d-%m-%Y_%H:%M:%S').png"
-TEMP_SCREENSHOT="${XDG_RUNTIME_DIR:-/run/user/1000}/qs_screengrab.png"
+RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
 
-# Asegurar la limpieza del archivo temporal de la RAM al salir
+MONITORS=$(hyprctl monitors -j 2>/dev/null | jq -r '.[].name' 2>/dev/null)
+
+# Asegurar la limpieza de los archivos temporales de la RAM al salir
 cleanup() {
-    rm -f "$TEMP_SCREENSHOT"
+    for mon in $MONITORS; do
+        rm -f "$RUNTIME_DIR/qs_screengrab_${mon}.png"
+    done
+    rm -f "$RUNTIME_DIR/qs_screengrab.png"
 }
 trap cleanup EXIT INT TERM
 
-# Capturar el frame exacto de forma instantánea antes de abrir la UI
-grim "$TEMP_SCREENSHOT"
+# Capturar cada monitor en paralelo de forma instantánea antes de abrir la UI
+for mon in $MONITORS; do
+    grim -o "$mon" "$RUNTIME_DIR/qs_screengrab_${mon}.png" &
+done
+wait
 
-# Ejecutar el selector QML de Quickshell (solo retorna coordenadas stdout)
+# Ejecutar el selector QML de Quickshell (retorna monitor y coordenadas stdout)
 SELECTION=$(~/.config/quickshell/scripts/qs-slurp)
 
 # Si se cancela la selección, salir
@@ -22,24 +30,47 @@ SELECTION=$(~/.config/quickshell/scripts/qs-slurp)
 # Crear el directorio de destino
 mkdir -p "$(dirname "$FILE")"
 
-# Parsear las coordenadas SELECTION (formato: X,Y WxH)
-if [[ "$SELECTION" =~ ^([0-9]+),([0-9]+)[[:space:]]+([0-9]+)x([0-9]+)$ ]]; then
+TARGET_IMG=""
+# Caso 1: Arrastre manual en monitor específico: "HDMI-A-1 100,200 400x300"
+if [[ "$SELECTION" =~ ^([a-zA-Z0-9_-]+)[[:space:]]+([0-9]+),([0-9]+)[[:space:]]+([0-9]+)x([0-9]+)$ ]]; then
+    MONITOR="${BASH_REMATCH[1]}"
+    X="${BASH_REMATCH[2]}"
+    Y="${BASH_REMATCH[3]}"
+    W="${BASH_REMATCH[4]}"
+    H="${BASH_REMATCH[5]}"
+    TARGET_IMG="$RUNTIME_DIR/qs_screengrab_${MONITOR}.png"
+
+# Caso 2: Clic en ventana activa: "WIN:HDMI-A-1 100,200 400x300" o "WIN: 100,200 400x300"
+elif [[ "$SELECTION" =~ ^WIN:([a-zA-Z0-9_-]*)[[:space:]]*([0-9]+),([0-9]+)[[:space:]]+([0-9]+)x([0-9]+)$ ]]; then
+    MONITOR="${BASH_REMATCH[1]}"
+    X="${BASH_REMATCH[2]}"
+    Y="${BASH_REMATCH[3]}"
+    W="${BASH_REMATCH[4]}"
+    H="${BASH_REMATCH[5]}"
+    [ -z "$MONITOR" ] && MONITOR=$(hyprctl monitors -j | jq -r '.[] | select(.focused) | .name' 2>/dev/null)
+    TARGET_IMG="$RUNTIME_DIR/qs_screengrab_${MONITOR}.png"
+    
+    # Restar el offset del monitor a las coordenadas absolutas de la ventana
+    MON_X=$(hyprctl monitors -j | jq -r ".[] | select(.name == \"$MONITOR\") | .x" 2>/dev/null || echo 0)
+    MON_Y=$(hyprctl monitors -j | jq -r ".[] | select(.name == \"$MONITOR\") | .y" 2>/dev/null || echo 0)
+    [ -z "$MON_X" ] || [ "$MON_X" = "null" ] && MON_X=0
+    [ -z "$MON_Y" ] || [ "$MON_Y" = "null" ] && MON_Y=0
+    X=$(( X - MON_X ))
+    Y=$(( Y - MON_Y ))
+
+# Caso 3: Fallback antiguo: "100,200 400x300"
+elif [[ "$SELECTION" =~ ^([0-9]+),([0-9]+)[[:space:]]+([0-9]+)x([0-9]+)$ ]]; then
     X="${BASH_REMATCH[1]}"
     Y="${BASH_REMATCH[2]}"
     W="${BASH_REMATCH[3]}"
     H="${BASH_REMATCH[4]}"
-    
-    # Obtener el offset mínimo de los monitores para corregir las coordenadas del recorte de la imagen
-    MIN_X=$(hyprctl monitors -j | jq '[.[] | .x] | min' 2>/dev/null || echo 0)
-    MIN_Y=$(hyprctl monitors -j | jq '[.[] | .y] | min' 2>/dev/null || echo 0)
-    [ -z "$MIN_X" ] || [ "$MIN_X" = "null" ] && MIN_X=0
-    [ -z "$MIN_Y" ] || [ "$MIN_Y" = "null" ] && MIN_Y=0
+    MONITOR=$(hyprctl monitors -j | jq -r '.[] | select(.focused) | .name' 2>/dev/null)
+    TARGET_IMG="$RUNTIME_DIR/qs_screengrab_${MONITOR}.png"
+fi
 
-    X=$(( X - MIN_X ))
-    Y=$(( Y - MIN_Y ))
-
-    # Recortar la captura original guardada en RAM y guardarla en la ruta final
-    magick "$TEMP_SCREENSHOT" -crop "${W}x${H}+${X}+${Y}" +repage "$FILE"
+if [ -f "$TARGET_IMG" ] && [ -n "$W" ] && [ -n "$H" ]; then
+    # Recortar la captura del monitor específico guardada en RAM y guardarla en la ruta final
+    magick "$TARGET_IMG" -crop "${W}x${H}+${X}+${Y}" +repage "$FILE"
 fi
 
 # Si la captura final se creó con éxito, copiar al portapapeles y notificar
@@ -60,5 +91,3 @@ if [ -f "$FILE" ]; then
         esac
     ) &
 fi
-
-

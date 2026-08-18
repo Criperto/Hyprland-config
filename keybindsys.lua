@@ -25,7 +25,7 @@ local sys_prog = {
 	config = "bash ~/.config/quickshell/scripts/general-menu.sh show_config_hyprland",
 	quickTerminal = [[CUSTOM_FORMAT="f" CUSTOM_EXEC_CMD='fish -c "$1 &"' CUSTOM_PLACEHOLDER="Ejecutar..." CUSTOM_ICON="terminal.svg" qs -p ~/.config/quickshell/modules/launcher/custom-launcher.qml]],
 	viewer = "qs -p ~/.config/quickshell/shortcuts_viewer/shortcuts-viewer.qml",
-	sidepanel = "qs ipc call panel sidepanel",
+	sidepanel = "qs ipc call panel sidepanelToggle",
 }
 
 -- =============================================================================
