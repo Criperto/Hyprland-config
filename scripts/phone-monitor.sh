@@ -91,6 +91,17 @@ else
     echo -e "     \033[2mActiva 'Compartir internet por USB' o 'Depuración USB' para 0 lag.\033[0m"
     echo ""
 fi
+
+if systemctl is-active --quiet ufw 2>/dev/null; then
+    echo -e "  🛡️ \033[1;33mFirewall UFW activo:\033[0m Si el celular dice 'No route to host', permití el puerto:"
+    echo -e "     \033[1;36msudo ufw allow 5900/tcp comment 'WayVNC'\033[0m"
+    echo ""
+elif systemctl is-active --quiet firewalld 2>/dev/null; then
+    echo -e "  🛡️ \033[1;33mFirewall activo:\033[0m Si el celular dice 'No route to host', permití el puerto:"
+    echo -e "     \033[1;36msudo firewall-cmd --add-port=5900/tcp --permanent && sudo firewall-cmd --reload\033[0m"
+    echo ""
+fi
+
 echo -e "  📌 \033[1mControl disponible en la bandeja del sistema (System Tray).\033[0m"
 echo -e "     \033[2mPodés hacer clic en el ícono de monitor para ver las IPs o desconectar.\033[0m"
 echo -e "\033[0;32m\033[1m──────────────────────────────────────────────────────────────────────\033[0m"
