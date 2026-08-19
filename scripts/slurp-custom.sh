@@ -92,7 +92,7 @@ if [ -f "$FILE" ]; then
     BODY=$(qs_t "applets.screenshot.area_body")
     (
         ACTION=$(notify-send -a "${APP:-Captura}" "${TITLE:-Captura de área}" "${BODY:-Imagen guardada en el portapapeles}" \
-            -i "$FILE" \
+            -i "$HOME/.config/quickshell/icons/photo.svg" \
             -t 5000 \
             --action="default=Abrir archivo")
         ACTION=$(echo "$ACTION" | tr -d '[:space:]')

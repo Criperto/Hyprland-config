@@ -21,7 +21,7 @@ if [ "$MON_COUNT" -le 1 ] || [ -z "$MONITORS" ]; then
     if grim "$FILE" && wl-copy -t image/png < "$FILE"; then
         (
             ACTION=$(notify-send -a "${APP:-Captura}" "${TITLE:-Captura guardada}" "${BODY:-Imagen guardada en el portapapeles y disco}" \
-                -i "$FILE" \
+                -i "$HOME/.config/quickshell/icons/photo.svg" \
                 -t 5000 \
                 --action="default=Abrir archivo")
             ACTION=$(echo "$ACTION" | tr -d '[:space:]')
@@ -45,7 +45,7 @@ else
         wl-copy -t image/png < "$FOCUSED_FILE"
         (
             ACTION=$(notify-send -a "${APP:-Captura}" "${TITLE:-Captura guardada}" "${BODY:-Imágenes de $MON_COUNT monitores guardadas. Pantalla actual copiada al portapapeles.}" \
-                -i "$FOCUSED_FILE" \
+                -i "$HOME/.config/quickshell/icons/photo.svg" \
                 -t 5000 \
                 --action="default=Abrir archivo")
             ACTION=$(echo "$ACTION" | tr -d '[:space:]')
