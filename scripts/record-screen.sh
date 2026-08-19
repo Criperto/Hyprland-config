@@ -325,7 +325,7 @@ else
     RECORDER="$RECORDER_NORMAL"
 fi
 
-for _cmd in "$RECORDER" ffmpeg ffprobe pactl jq hyprctl; do
+for _cmd in "$RECORDER" wf-recorder ffmpeg ffprobe pactl jq hyprctl; do
     _ensure_cmd "$_cmd" || exit 1
 done
 [ "$USE_MIC" -eq 1 ] && { _ensure_cmd arecord || exit 1; }
@@ -466,49 +466,69 @@ fi
 VAAPI_DEV=$(_detect_vaapi_device)
 echo "FPS grabación: $FPS — VAAPI: $VAAPI_DEV"
 
+# ── Parsear GEOMETRY si fue especificada y normalizar a coordenadas globales ──
+TARGET_MONITOR=""
+NORMALIZED_GEOMETRY=""
+if [ -n "$GEOMETRY" ]; then
+    CLEAN_GEO="${GEOMETRY#WIN:}"
+    CLEAN_GEO="${CLEAN_GEO#"${CLEAN_GEO%%[![:space:]]*}"}"
+
+    if [[ "$CLEAN_GEO" =~ ^([a-zA-Z0-9_-]+)[[:space:]]+([0-9]+),([0-9]+)[[:space:]]+([0-9]+)x([0-9]+)$ ]]; then
+        TARGET_MONITOR="${BASH_REMATCH[1]}"
+        REL_X="${BASH_REMATCH[2]}"
+        REL_Y="${BASH_REMATCH[3]}"
+        GEO_W="${BASH_REMATCH[4]}"
+        GEO_H="${BASH_REMATCH[5]}"
+    elif [[ "$CLEAN_GEO" =~ ^([0-9]+),([0-9]+)[[:space:]]+([0-9]+)x([0-9]+)$ ]]; then
+        REL_X="${BASH_REMATCH[1]}"
+        REL_Y="${BASH_REMATCH[2]}"
+        GEO_W="${BASH_REMATCH[3]}"
+        GEO_H="${BASH_REMATCH[4]}"
+    fi
+
+    if [ -n "$TARGET_MONITOR" ]; then
+        MON_X=$(echo "$HYPRCTL_MONITORS" | jq -r ".[] | select(.name == \"$TARGET_MONITOR\") | .x" 2>/dev/null || echo 0)
+        MON_Y=$(echo "$HYPRCTL_MONITORS" | jq -r ".[] | select(.name == \"$TARGET_MONITOR\") | .y" 2>/dev/null || echo 0)
+        [ -z "$MON_X" ] || [ "$MON_X" = "null" ] && MON_X=0
+        [ -z "$MON_Y" ] || [ "$MON_Y" = "null" ] && MON_Y=0
+        GLOBAL_X=$(( REL_X + MON_X ))
+        GLOBAL_Y=$(( REL_Y + MON_Y ))
+        NORMALIZED_GEOMETRY="${GLOBAL_X},${GLOBAL_Y} ${GEO_W}x${GEO_H}"
+    elif [ -n "$REL_X" ]; then
+        NORMALIZED_GEOMETRY="${REL_X},${REL_Y} ${GEO_W}x${GEO_H}"
+    else
+        NORMALIZED_GEOMETRY="$GEOMETRY"
+    fi
+fi
+
 # Cache de fuentes PulseAudio
 PACTL_SOURCES="$(pactl list short sources 2>/dev/null)"
 
-# Resolver monitor source PulseAudio (una vez — reutilizado en cada segmento)
-MONITOR=""
+# Resolver monitor source PulseAudio para GSR y para wf-recorder
+GSR_MONITOR="default_output"
+WFR_MONITOR="@DEFAULT_SINK@.monitor"
 if [ "$NO_AUDIO" -eq 0 ]; then
-    if [ "$RECORDER" = "gpu-screen-recorder" ]; then
-        if [ "$AUDIO_SINK" = "default" ] || [ -z "$AUDIO_SINK" ]; then
-            MONITOR="default_output"
-        else
-            if echo "$PACTL_SOURCES" | awk '{print $2}' | grep -Fxq "${AUDIO_SINK}.monitor"; then
-                MONITOR="${AUDIO_SINK}.monitor"
-            elif echo "$PACTL_SOURCES" | awk '{print $2}' | grep -Fxq "$AUDIO_SINK"; then
-                MONITOR="$AUDIO_SINK"
-            else
-                MONITOR="default_output"
-            fi
+    if [ "$AUDIO_SINK" != "default" ] && [ -n "$AUDIO_SINK" ]; then
+        if echo "$PACTL_SOURCES" | awk '{print $2}' | grep -Fxq "${AUDIO_SINK}.monitor"; then
+            GSR_MONITOR="${AUDIO_SINK}.monitor"
+            WFR_MONITOR="${AUDIO_SINK}.monitor"
+        elif echo "$PACTL_SOURCES" | awk '{print $2}' | grep -Fxq "$AUDIO_SINK"; then
+            GSR_MONITOR="$AUDIO_SINK"
+            WFR_MONITOR="$AUDIO_SINK"
         fi
     else
-        SINK="$AUDIO_SINK"
-        if [ "$SINK" = "default" ] || [ -z "$SINK" ]; then
-            SINK="$(pactl get-default-sink 2>/dev/null)"
-        fi
+        SINK="$(pactl get-default-sink 2>/dev/null)"
         if [ -n "$SINK" ] && echo "$PACTL_SOURCES" | awk '{print $2}' | grep -Fxq "${SINK}.monitor"; then
-            MONITOR="${SINK}.monitor"
+            WFR_MONITOR="${SINK}.monitor"
         elif [ -n "$SINK" ] && echo "$PACTL_SOURCES" | awk '{print $2}' | grep -Fxq "$SINK"; then
-            MONITOR="$SINK"
+            WFR_MONITOR="$SINK"
         else
-            local fallback_mon
             fallback_mon=$(echo "$PACTL_SOURCES" | awk '{print $2}' | grep '\.monitor$' | head -1)
-            if [ -n "$fallback_mon" ]; then
-                MONITOR="$fallback_mon"
-            else
-                MONITOR="@DEFAULT_SINK@.monitor"
-            fi
-        fi
-        if [ -z "$MONITOR" ]; then
-            echo "Warning: No se encontró monitor source válido; continúo sin audio de escritorio."
-            NO_AUDIO=1
-            NA_REASON="fallback: sin monitor source"
+            [ -n "$fallback_mon" ] && WFR_MONITOR="$fallback_mon"
         fi
     fi
 fi
+MONITOR="$GSR_MONITOR"
 
 # Resolver mic source PulseAudio (evita problemas reapertura ALSA entre segs)
 MIC_SOURCE=""
@@ -549,6 +569,7 @@ STARTED_EPOCH=$(date +%s)
 PAUSED_ACC=0            # segundos pausados acumulados (cerrados)
 PAUSE_START=""          # epoch en que empezó la pausa actual
 PAUSE_REQUESTED=0       # flag atómico para SIGUSR1 (evita reentrancia)
+EFFECTIVE_RECORDER=""
 WF_PID=""; AUDIO_PID=""; MIC_PID=""
 declare -a VIDEO_PARTS DESK_PARTS MIC_PARTS
 
@@ -567,14 +588,24 @@ _write_status() {
 _start_segment() {
     _seg_paths
     local MONITOR_NAME
-    MONITOR_NAME=$(echo "$HYPRCTL_MONITORS" | jq -r '.[] | select(.focused==true) | .name' 2>/dev/null)
+    if [ -n "$TARGET_MONITOR" ]; then
+        MONITOR_NAME="$TARGET_MONITOR"
+    else
+        MONITOR_NAME=$(echo "$HYPRCTL_MONITORS" | jq -r '.[] | select(.focused==true) | .name' 2>/dev/null)
+    fi
     [ -z "$MONITOR_NAME" ] && MONITOR_NAME="portal"
 
+    EFFECTIVE_RECORDER="$RECORDER"
+    # Monitores virtuales (HEADLESS-*) o portales no son soportados por gpu-screen-recorder -> fallback a wf-recorder
+    if [[ "$MONITOR_NAME" =~ ^HEADLESS ]] || [ "$MONITOR_NAME" = "portal" ] || [ -n "$NORMALIZED_GEOMETRY" ]; then
+        EFFECTIVE_RECORDER="wf-recorder"
+    fi
+
     # Video y Audio (gpu-screen-recorder graba todo integrado)
-    if [ "$RECORDER" = "gpu-screen-recorder" ]; then
+    if [ "$EFFECTIVE_RECORDER" = "gpu-screen-recorder" ]; then
         local gsr_audio_args=()
-        if [ "$NO_AUDIO" -eq 0 ] && [ -n "$MONITOR" ]; then
-            gsr_audio_args+=( -a "$MONITOR" )
+        if [ "$NO_AUDIO" -eq 0 ] && [ -n "$GSR_MONITOR" ]; then
+            gsr_audio_args+=( -a "$GSR_MONITOR" )
         fi
         if [ "$USE_MIC" -eq 1 ] && [ -n "$MIC_SOURCE" ]; then
             [ "$SEG" -eq 0 ] && _fix_mic_volume
@@ -584,24 +615,7 @@ _start_segment() {
             gsr_audio_args+=( -ac "$GSR_AC" )
         fi
 
-        local gsr_source_args=()
-        if [ -n "$GEOMETRY" ]; then
-            local X Y WH W H MONITOR_SCALE
-            IFS=', ' read -r X Y WH <<< "$GEOMETRY"
-            # Reescalar coordenadas a píxeles físicos si la pantalla usa escalado fractional en Hyprland
-            MONITOR_SCALE=$(echo "$HYPRCTL_MONITORS" | jq -r '.[] | select(.focused==true) | .scale' 2>/dev/null)
-            if [ -n "$MONITOR_SCALE" ] && awk -v s="$MONITOR_SCALE" 'BEGIN{exit !(s+0 != 1.0)}'; then
-                IFS='x' read -r W H <<< "$WH"
-                X=$(awk -v v="$X" -v s="$MONITOR_SCALE" 'BEGIN{printf "%d", v*s+0.5}')
-                Y=$(awk -v v="$Y" -v s="$MONITOR_SCALE" 'BEGIN{printf "%d", v*s+0.5}')
-                W=$(awk -v v="$W" -v s="$MONITOR_SCALE" 'BEGIN{printf "%d", v*s+0.5}')
-                H=$(awk -v v="$H" -v s="$MONITOR_SCALE" 'BEGIN{printf "%d", v*s+0.5}')
-                WH="${W}x${H}"
-            fi
-            gsr_source_args=( -w "region" -region "${WH}+${X}+${Y}" )
-        else
-            gsr_source_args=( -w "$MONITOR_NAME" )
-        fi
+        local gsr_source_args=( -w "$MONITOR_NAME" )
 
         if [ "$HIGH" -eq 1 ] && [ -n "$VIDEO_BITRATE_HD" ] && [ "$VIDEO_BITRATE_HD" -gt 0 ] 2>/dev/null; then
             gpu-screen-recorder "${gsr_source_args[@]}" -f "$FPS" -k "$GSR_CODEC" -b "${VIDEO_BITRATE_HD}M" "${gsr_audio_args[@]}" -o "$VIDEO_TMP" &>/dev/null &
@@ -614,13 +628,13 @@ _start_segment() {
     else
         # wf-recorder: graba video + audio del escritorio si no_audio=0
         local audio_arg=()
-        if [ "$NO_AUDIO" -eq 0 ] && [ -n "$MONITOR" ]; then
-            audio_arg=(-a "$MONITOR")
+        if [ "$NO_AUDIO" -eq 0 ] && [ -n "$WFR_MONITOR" ]; then
+            audio_arg=(-a "$WFR_MONITOR")
         fi
 
         local wfr_out_arg=()
-        if [ -n "$GEOMETRY" ]; then
-            wfr_out_arg=(-g "$GEOMETRY")
+        if [ -n "$NORMALIZED_GEOMETRY" ]; then
+            wfr_out_arg=(-g "$NORMALIZED_GEOMETRY")
         else
             if [ -n "$MONITOR_NAME" ] && [ "$MONITOR_NAME" != "portal" ]; then
                 wfr_out_arg=(-o "$MONITOR_NAME")
@@ -660,7 +674,7 @@ _start_segment() {
 
 _stop_segment() {
     # gpu-screen-recorder requiere SIGINT para cerrar correctamente el archivo
-    if [ "$RECORDER" = "gpu-screen-recorder" ]; then
+    if [ "$EFFECTIVE_RECORDER" = "gpu-screen-recorder" ]; then
         kill -INT $WF_PID 2>/dev/null
     else
         kill -TERM $WF_PID 2>/dev/null
