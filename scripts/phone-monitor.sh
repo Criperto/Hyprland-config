@@ -23,7 +23,19 @@ if [[ "${1:-}" == "--stop" || "${1:-}" == "stop" ]]; then
     echo "Deteniendo monitor virtual..."
     pkill -f "phone-monitor.py" 2>/dev/null || true
     killall -9 wayvnc 2>/dev/null || true
-    hyprctl output remove "$OUTPUT_NAME" 2>/dev/null || true
+    
+    # Remover cualquier monitor virtual que haya quedado activo
+    if command -v hyprctl >/dev/null 2>&1; then
+        for m in $(hyprctl monitors -j 2>/dev/null | grep -oP '(?<="name": ")[^"]*' | grep -E '^(HEADLESS|VIRTUAL)'); do
+            hyprctl output remove "$m" 2>/dev/null || true
+        done
+        hyprctl output remove "$OUTPUT_NAME" 2>/dev/null || true
+    fi
+
+    if command -v adb >/dev/null 2>&1; then
+        adb reverse --remove tcp:"$PORT" 2>/dev/null || true
+    fi
+
     echo "✓ Monitor virtual detenido."
     exit 0
 fi
@@ -52,9 +64,8 @@ if command -v adb >/dev/null 2>&1; then
     fi
 fi
 
-# ── Lanzar daemon en segundo plano (disown) ───────────────────────────────────
-nohup python3 "$SCRIPT_DIR/phone-monitor.py" "$OUTPUT_NAME" "$PORT" "$RES" "$SCALE" "$POS" </dev/null >/dev/null 2>&1 &
-disown
+# ── Lanzar daemon en segundo plano desacoplado ────────────────────────────────
+( setsid python3 "$SCRIPT_DIR/phone-monitor.py" "$OUTPUT_NAME" "$PORT" "$RES" "$SCALE" "$POS" </dev/null >/tmp/phone-monitor.log 2>&1 ) &
 
 # ── Banner informativo en terminal ────────────────────────────────────────────
 echo ""

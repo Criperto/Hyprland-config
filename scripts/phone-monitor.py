@@ -5,10 +5,12 @@
 
 import os
 import sys
+import time
 import subprocess
 import signal
 import socket
 import re
+import json
 from PyQt6.QtWidgets import QApplication, QSystemTrayIcon, QMenu
 from PyQt6.QtGui import QIcon, QAction
 from PyQt6.QtCore import QTimer
@@ -25,8 +27,13 @@ SVG_ICON = '''<svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 -
 
 runtime_dir = os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")
 icon_path = os.path.join(runtime_dir, "phone_monitor_icon.svg")
-with open(icon_path, "w", encoding="utf-8") as f:
-    f.write(SVG_ICON)
+log_path = os.path.join(runtime_dir, "phone-monitor-wayvnc.log")
+
+try:
+    with open(icon_path, "w", encoding="utf-8") as f:
+        f.write(SVG_ICON)
+except Exception:
+    pass
 
 def get_local_ip():
     try:
@@ -44,7 +51,8 @@ def get_usb_ip():
         for line in out.splitlines():
             if "usb0" in line or "rndis0" in line:
                 m = re.search(r"inet (\d+\.\d+\.\d+\.\d+)", line)
-                if m: return m.group(1)
+                if m:
+                    return m.group(1)
     except Exception:
         pass
     return ""
@@ -59,21 +67,74 @@ def setup_adb():
         pass
     return False
 
+def get_hypr_monitors():
+    try:
+        out = subprocess.check_output(["hyprctl", "-j", "monitors"], text=True)
+        return [m["name"] for m in json.loads(out)]
+    except Exception:
+        return []
+
 local_ip = get_local_ip()
 usb_ip = get_usb_ip()
 has_adb = setup_adb()
 
 # ── Limpieza preventiva y creación en Hyprland ─────────────────────────────────
 subprocess.run(["killall", "-9", "wayvnc"], capture_output=True)
-subprocess.run(["hyprctl", "output", "remove", OUTPUT_NAME], capture_output=True)
+time.sleep(0.1)
 
-subprocess.run(["hyprctl", "output", "create", "headless", OUTPUT_NAME], capture_output=True)
-subprocess.run(["hyprctl", "keyword", "monitor", f"{OUTPUT_NAME},{RES}@{HZ},{POS},{SCALE}"], capture_output=True)
+monitors_before = get_hypr_monitors()
+if OUTPUT_NAME in monitors_before:
+    subprocess.run(["hyprctl", "output", "remove", OUTPUT_NAME], capture_output=True)
+    time.sleep(0.1)
+    monitors_before = get_hypr_monitors()
 
-# Iniciar wayvnc
+# Intentar crear headless con el nombre deseado
+create_res = subprocess.run(["hyprctl", "output", "create", "headless", OUTPUT_NAME], capture_output=True, text=True)
+if create_res.returncode != 0 or "already taken" in (create_res.stdout + create_res.stderr).lower():
+    # Fallback sin nombre explícito (Hyprland asigna HEADLESS-N automáticamente)
+    subprocess.run(["hyprctl", "output", "create", "headless"], capture_output=True)
+
+time.sleep(0.1)
+monitors_after = get_hypr_monitors()
+new_monitors = [m for m in monitors_after if m not in monitors_before]
+
+if new_monitors:
+    actual_output = new_monitors[0]
+elif OUTPUT_NAME in monitors_after:
+    actual_output = OUTPUT_NAME
+else:
+    actual_output = OUTPUT_NAME
+
+# Configurar resolución, posición y escala (compatible con Hyprland Lua y legacy)
+lua_code = f'hl.monitor({{ output = "{actual_output}", mode = "{RES}@{HZ}", position = "{POS}", scale = {SCALE} }})'
+subprocess.run(["hyprctl", "eval", lua_code], capture_output=True)
+subprocess.run(["hyprctl", "keyword", "monitor", f"{actual_output},{RES}@{HZ},{POS},{SCALE}"], capture_output=True)
+
+# Breve espera para que el compositor exponga el wl_output global
+time.sleep(0.25)
+
+# Iniciar wayvnc con redirección de logs
+wayvnc_log = open(log_path, "w", encoding="utf-8")
 wayvnc_proc = subprocess.Popen([
-    "wayvnc", "--max-fps=60", f"--output={OUTPUT_NAME}", "0.0.0.0", str(PORT)
-], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    "wayvnc", "--max-fps=60", f"--output={actual_output}", "0.0.0.0", str(PORT)
+], stdout=wayvnc_log, stderr=wayvnc_log)
+
+# Verificar si wayvnc falló al arrancar
+time.sleep(0.3)
+if wayvnc_proc.poll() is not None:
+    wayvnc_log.close()
+    err_msg = ""
+    try:
+        with open(log_path, "r", encoding="utf-8") as f:
+            err_msg = f.read().strip()
+    except Exception:
+        pass
+    subprocess.run(["hyprctl", "output", "remove", actual_output], capture_output=True)
+    subprocess.Popen([
+        "notify-send", "-a", "Monitor Virtual", "-u", "critical",
+        "Error al iniciar wayvnc", f"No se pudo iniciar wayvnc en {actual_output}:\n{err_msg[:200]}"
+    ])
+    sys.exit(1)
 
 # Notificación de inicio
 notif_body = f"Wi-Fi: {local_ip}:{PORT}"
@@ -81,7 +142,7 @@ if has_adb:
     notif_body += f"\nCable USB (ADB): 127.0.0.1:{PORT}"
 elif usb_ip:
     notif_body += f"\nAnclaje USB: {usb_ip}:{PORT}"
-notif_body += "\nControlable desde la bandeja del sistema."
+notif_body += f"\nMonitor: {actual_output} ({RES} @ {SCALE}x)"
 
 subprocess.Popen([
     "notify-send", "-a", "Monitor Virtual", "-i", icon_path,
@@ -104,11 +165,11 @@ app = QApplication(sys.argv)
 app.setQuitOnLastWindowClosed(False)
 
 tray = QSystemTrayIcon(QIcon(icon_path))
-tray.setToolTip(f"📱 Monitor Virtual ({OUTPUT_NAME})\n{RES} ({SCALE}x)\nWi-Fi: {local_ip}:{PORT}")
+tray.setToolTip(f"📱 Monitor Virtual ({actual_output})\n{RES} ({SCALE}x)\nWi-Fi: {local_ip}:{PORT}")
 
 menu = QMenu()
 
-header_action = QAction(f"📱 Monitor Virtual ({OUTPUT_NAME})", menu)
+header_action = QAction(f"📱 Monitor Virtual ({actual_output})", menu)
 header_action.setEnabled(False)
 menu.addAction(header_action)
 
@@ -136,7 +197,8 @@ menu.addSeparator()
 cleaned_up = False
 def cleanup():
     global cleaned_up
-    if cleaned_up: return
+    if cleaned_up:
+        return
     cleaned_up = True
     try:
         if wayvnc_proc.poll() is None:
@@ -147,15 +209,29 @@ def cleanup():
                 wayvnc_proc.kill()
     except Exception:
         pass
-    subprocess.run(["hyprctl", "output", "remove", OUTPUT_NAME], capture_output=True)
+
+    try:
+        wayvnc_log.close()
+    except Exception:
+        pass
+
+    subprocess.run(["hyprctl", "output", "remove", actual_output], capture_output=True)
+
+    if has_adb:
+        try:
+            subprocess.run(["adb", "reverse", "--remove", f"tcp:{PORT}"], capture_output=True, timeout=1)
+        except Exception:
+            pass
+
     try:
         if os.path.exists(icon_path):
             os.remove(icon_path)
     except Exception:
         pass
+
     subprocess.Popen([
         "notify-send", "-a", "Monitor Virtual",
-        "Monitor Virtual Desconectado", f"El monitor {OUTPUT_NAME} ha sido cerrado."
+        "Monitor Virtual Desconectado", f"El monitor {actual_output} ha sido cerrado."
     ])
     app.quit()
 
