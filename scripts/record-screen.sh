@@ -965,6 +965,7 @@ cleanup() {
             local final_file="$OUTPUT"
             (
                 ACTION=$(notify-send -a "${app_name:-Grabación}" "${title:-Grabación guardada}" "${body:-Grabación de pantalla guardada exitosamente}" \
+                    -i "$HOME/.config/quickshell/icons/videocam.svg" \
                     -t 5000 \
                     --action="default=Abrir archivo")
                 ACTION=$(echo "$ACTION" | tr -d '[:space:]')
