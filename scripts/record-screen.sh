@@ -963,9 +963,26 @@ cleanup() {
             local title; title=$(qs_t "applets.recording.saved_title")
             local body; body=$(qs_t "applets.recording.saved_body")
             local final_file="$OUTPUT"
+
+            get_tinted_icon() {
+                local icon_name="$1"
+                local base_svg="$HOME/.config/quickshell/icons/$icon_name"
+                local runtime_dir="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+                local color
+                color=$(jq -r '.colors.color1' "$HOME/.cache/wal/colors.json" 2>/dev/null)
+                [ -z "$color" ] || [ "$color" = "null" ] && color="#ffffff"
+                local hex="${color#\#}"
+                local target_svg="$runtime_dir/notif_${hex}_${icon_name}"
+                if [ ! -f "$target_svg" ]; then
+                    sed "s/fill=\"[^\"]*\"/fill=\"$color\"/g" "$base_svg" > "$target_svg" 2>/dev/null
+                fi
+                echo "$target_svg"
+            }
+
             (
+                NOTIF_ICON=$(get_tinted_icon "videocam.svg")
                 ACTION=$(notify-send -a "${app_name:-Grabación}" "${title:-Grabación guardada}" "${body:-Grabación de pantalla guardada exitosamente}" \
-                    -i "$HOME/.config/quickshell/icons/videocam.svg" \
+                    -i "$NOTIF_ICON" \
                     -t 5000 \
                     --action="default=Abrir archivo")
                 ACTION=$(echo "$ACTION" | tr -d '[:space:]')

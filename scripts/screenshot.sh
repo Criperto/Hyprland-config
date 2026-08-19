@@ -15,13 +15,30 @@ MONITORS=$(hyprctl monitors -j 2>/dev/null | jq -r '.[].name' 2>/dev/null)
 FOCUSED_MON=$(hyprctl monitors -j 2>/dev/null | jq -r '.[] | select(.focused) | .name' 2>/dev/null)
 MON_COUNT=$(echo "$MONITORS" | wc -w)
 
+# Función para obtener o cachear el ícono teñido con color1 de Pywal
+get_tinted_icon() {
+    local icon_name="$1"
+    local base_svg="$HOME/.config/quickshell/icons/$icon_name"
+    local runtime_dir="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+    local color
+    color=$(jq -r '.colors.color1' "$HOME/.cache/wal/colors.json" 2>/dev/null)
+    [ -z "$color" ] || [ "$color" = "null" ] && color="#ffffff"
+    local hex="${color#\#}"
+    local target_svg="$runtime_dir/notif_${hex}_${icon_name}"
+    if [ ! -f "$target_svg" ]; then
+        sed "s/fill=\"[^\"]*\"/fill=\"$color\"/g" "$base_svg" > "$target_svg" 2>/dev/null
+    fi
+    echo "$target_svg"
+}
+
 if [ "$MON_COUNT" -le 1 ] || [ -z "$MONITORS" ]; then
     # Un solo monitor o fallback
     FILE="$SCREENSHOT_DIR/${DATE_STR}.png"
     if grim "$FILE" && wl-copy -t image/png < "$FILE"; then
         (
+            NOTIF_ICON=$(get_tinted_icon "photo.svg")
             ACTION=$(notify-send -a "${APP:-Captura}" "${TITLE:-Captura guardada}" "${BODY:-Imagen guardada en el portapapeles y disco}" \
-                -i "$HOME/.config/quickshell/icons/photo.svg" \
+                -i "$NOTIF_ICON" \
                 -t 5000 \
                 --action="default=Abrir archivo")
             ACTION=$(echo "$ACTION" | tr -d '[:space:]')
@@ -44,8 +61,9 @@ else
     if [ -f "$FOCUSED_FILE" ]; then
         wl-copy -t image/png < "$FOCUSED_FILE"
         (
+            NOTIF_ICON=$(get_tinted_icon "photo.svg")
             ACTION=$(notify-send -a "${APP:-Captura}" "${TITLE:-Captura guardada}" "${BODY:-Imágenes de $MON_COUNT monitores guardadas. Pantalla actual copiada al portapapeles.}" \
-                -i "$HOME/.config/quickshell/icons/photo.svg" \
+                -i "$NOTIF_ICON" \
                 -t 5000 \
                 --action="default=Abrir archivo")
             ACTION=$(echo "$ACTION" | tr -d '[:space:]')

@@ -83,6 +83,22 @@ if [ -f "$TARGET_IMG" ] && [ -n "$W" ] && [ -n "$H" ]; then
     magick "$TARGET_IMG" -crop "${W}x${H}+${X}+${Y}" +repage "$FILE"
 fi
 
+# Función para obtener o cachear el ícono teñido con color1 de Pywal
+get_tinted_icon() {
+    local icon_name="$1"
+    local base_svg="$HOME/.config/quickshell/icons/$icon_name"
+    local runtime_dir="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+    local color
+    color=$(jq -r '.colors.color1' "$HOME/.cache/wal/colors.json" 2>/dev/null)
+    [ -z "$color" ] || [ "$color" = "null" ] && color="#ffffff"
+    local hex="${color#\#}"
+    local target_svg="$runtime_dir/notif_${hex}_${icon_name}"
+    if [ ! -f "$target_svg" ]; then
+        sed "s/fill=\"[^\"]*\"/fill=\"$color\"/g" "$base_svg" > "$target_svg" 2>/dev/null
+    fi
+    echo "$target_svg"
+}
+
 # Si la captura final se creó con éxito, copiar al portapapeles y notificar
 if [ -f "$FILE" ]; then
     wl-copy -t image/png < "$FILE"
@@ -91,8 +107,9 @@ if [ -f "$FILE" ]; then
     TITLE=$(qs_t "applets.screenshot.area_title")
     BODY=$(qs_t "applets.screenshot.area_body")
     (
+        NOTIF_ICON=$(get_tinted_icon "photo.svg")
         ACTION=$(notify-send -a "${APP:-Captura}" "${TITLE:-Captura de área}" "${BODY:-Imagen guardada en el portapapeles}" \
-            -i "$HOME/.config/quickshell/icons/photo.svg" \
+            -i "$NOTIF_ICON" \
             -t 5000 \
             --action="default=Abrir archivo")
         ACTION=$(echo "$ACTION" | tr -d '[:space:]')
