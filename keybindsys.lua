@@ -190,11 +190,13 @@ hl.exec_cmd("hyprctl keyword bindrn ', Alt_L, exec, qs ipc call tabcycle release
 hl.exec_cmd("hyprctl keyword bindrn ', Alt_R, exec, qs ipc call tabcycle release'")
 
 -- Super press/release: notifica a Quickshell para mostrar números de workspaces al mantener SUPER
-hl.bind("Super_L", hl.dsp.exec_cmd("qs ipc call panel setSuperPressed true"), { non_consuming = true })
-hl.bind("Super_L", hl.dsp.exec_cmd("qs ipc call panel setSuperPressed false"), { release = true, non_consuming = true })
-hl.bind("SUPER + Super_L", hl.dsp.exec_cmd("qs ipc call panel setSuperPressed false"), { release = true, non_consuming = true })
-hl.bind("Super_R", hl.dsp.exec_cmd("qs ipc call panel setSuperPressed true"), { non_consuming = true })
-hl.bind("Super_R", hl.dsp.exec_cmd("qs ipc call panel setSuperPressed false"), { release = true, non_consuming = true })
-hl.bind("SUPER + Super_R", hl.dsp.exec_cmd("qs ipc call panel setSuperPressed false"), { release = true, non_consuming = true })
+-- Usa echo (builtin, ~1ms) → /dev/shm en vez de qs ipc call (fork+exec, ~44ms).
+-- Quickshell detecta el cambio vía FileView+inotify (cero subprocesos).
+hl.bind("Super_L", hl.dsp.exec_cmd("echo 1 > /dev/shm/qs_super_state"), { non_consuming = true })
+hl.bind("Super_L", hl.dsp.exec_cmd("echo 0 > /dev/shm/qs_super_state"), { release = true, non_consuming = true })
+hl.bind("SUPER + Super_L", hl.dsp.exec_cmd("echo 0 > /dev/shm/qs_super_state"), { release = true, non_consuming = true })
+hl.bind("Super_R", hl.dsp.exec_cmd("echo 1 > /dev/shm/qs_super_state"), { non_consuming = true })
+hl.bind("Super_R", hl.dsp.exec_cmd("echo 0 > /dev/shm/qs_super_state"), { release = true, non_consuming = true })
+hl.bind("SUPER + Super_R", hl.dsp.exec_cmd("echo 0 > /dev/shm/qs_super_state"), { release = true, non_consuming = true })
 
 
