@@ -150,6 +150,50 @@ lua_code = f'hl.monitor({{ output = "{actual_output}", mode = "{RES}@{HZ}", posi
 subprocess.run(["hyprctl", "eval", lua_code], capture_output=True, timeout=2)
 subprocess.run(["hyprctl", "keyword", "monitor", f"{actual_output},{RES}@{HZ},{POS},{SCALE}"], capture_output=True, timeout=2)
 
+# Asignar automáticamente 10 workspaces (11 al 20) al nuevo monitor
+hypr_dir = os.path.expanduser("~/.config/hypr")
+ws_path = os.path.join(hypr_dir, "workspaces.lua")
+mon_path = os.path.join(hypr_dir, "monitors.lua")
+
+# 1. Registrar monitor en monitors.lua si no está
+if os.path.exists(mon_path):
+    with open(mon_path, "r", encoding="utf-8") as f:
+        existing_mon = f.read()
+else:
+    existing_mon = ""
+
+if actual_output not in existing_mon:
+    new_mon_block = f'\nhl.monitor({{\n    output    = "{actual_output}",\n    mode      = "{RES}@{HZ}",\n    position  = "{POS}",\n    scale     = {SCALE},\n}})\n'
+    try:
+        with open(mon_path, "a", encoding="utf-8") as f:
+            f.write(new_mon_block)
+    except Exception:
+        pass
+
+# 2. Registrar 10 workspaces (11..20) en workspaces.lua y aplicar en vivo
+if os.path.exists(ws_path):
+    with open(ws_path, "r", encoding="utf-8") as f:
+        existing_ws = f.read()
+else:
+    existing_ws = ""
+
+if actual_output not in existing_ws:
+    new_ws_lines = []
+    for ws in range(11, 21):
+        def_flag = ", default = true" if ws == 11 else ""
+        new_ws_lines.append(f'hl.workspace_rule({{ workspace = "{ws}", monitor = "{actual_output}"{def_flag} }})\n')
+        def_kw = ",default:true" if ws == 11 else ""
+        subprocess.run(["hyprctl", "keyword", "workspace", f"{ws},monitor:{actual_output}{def_kw}"], capture_output=True, timeout=1)
+    
+    try:
+        with open(ws_path, "a", encoding="utf-8") as f:
+            f.writelines(new_ws_lines)
+    except Exception:
+        pass
+
+# Recargar Hyprland para sincronizar los workspaces en Quickshell y el compositor
+subprocess.run(["hyprctl", "reload"], capture_output=True, timeout=2)
+
 # Breve espera para que el compositor exponga el wl_output global
 time.sleep(0.3)
 
