@@ -28,7 +28,9 @@ hl.config({
     },
 
     decoration = {
-        rounding = 10,
+        rounding = 15,
+        active_opacity = 1.00,
+        inactive_opacity = 1.00,
         blur = {
             enabled = true,
             size    = 4,
@@ -88,7 +90,7 @@ hl.animation({ leaf = "fadeLayersIn",  enabled = true, speed = 1.79, bezier = "a
 hl.animation({ leaf = "fadeLayersOut", enabled = true, speed = 1.39, bezier = "almostLinear" })
 
 -- Animations — Workspaces (end-4 style)
-hl.animation({ leaf = "workspaces",          enabled = true, speed = 7,   bezier = "menu_decel",      style = "slidevert" })
+hl.animation({ leaf = "workspaces",          enabled = true, speed = 7,   bezier = "menu_decel",      style = "slide -100%" })
 hl.animation({ leaf = "specialWorkspaceIn",  enabled = true, speed = 2.8, bezier = "emphasizedDecel", style = "slidevert" })
 hl.animation({ leaf = "specialWorkspaceOut", enabled = true, speed = 1.2, bezier = "emphasizedAccel", style = "slidevert" })
 

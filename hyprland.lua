@@ -1,5 +1,5 @@
-require("monitors")
-require("workspaces")
+pcall(require, "monitors")
+pcall(require, "workspaces")
 require("autostart")
 require("env")
 require("perm")
