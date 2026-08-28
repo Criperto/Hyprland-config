@@ -59,6 +59,18 @@ stop_existing() {
         timeout 1s adb reverse --remove tcp:"$PORT" >/dev/null 2>&1 || true
     fi
 
+    # 5. Limpiar cualquier mención de HEADLESS/VIRTUAL en monitors.lua y workspaces.lua
+    local hypr_dir="${XDG_CONFIG_HOME:-$HOME/.config}/hypr"
+    if [[ -f "$hypr_dir/workspaces.lua" ]]; then
+        sed -i '/HEADLESS\|VIRTUAL/d' "$hypr_dir/workspaces.lua" 2>/dev/null || true
+    fi
+    if [[ -f "$hypr_dir/monitors.lua" ]]; then
+        sed -i '/hl.monitor({/,/})/ { /HEADLESS\|VIRTUAL/ { d } }' "$hypr_dir/monitors.lua" 2>/dev/null || true
+    fi
+    if command -v hyprctl >/dev/null 2>&1; then
+        hyprctl reload >/dev/null 2>&1 || true
+    fi
+
     sleep 0.2
 }
 

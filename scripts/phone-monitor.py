@@ -272,6 +272,42 @@ def cleanup():
         except Exception:
             pass
 
+    # Limpiar cualquier referencia a HEADLESS o VIRTUAL en monitors.lua y workspaces.lua
+    try:
+        hypr_dir = os.path.expanduser("~/.config/hypr")
+        mon_path = os.path.join(hypr_dir, "monitors.lua")
+        if os.path.exists(mon_path):
+            with open(mon_path, "r", encoding="utf-8") as f:
+                content = f.read()
+            parts = content.split("hl.monitor({")
+            new_parts = [parts[0]]
+            for p in parts[1:]:
+                if "HEADLESS" in p or "VIRTUAL" in p:
+                    end_idx = p.find("})")
+                    if end_idx != -1:
+                        remainder = p[end_idx + 2:].lstrip("\r\n")
+                        if remainder:
+                            new_parts.append(remainder)
+                else:
+                    new_parts.append("hl.monitor({" + p)
+            with open(mon_path, "w", encoding="utf-8") as f:
+                f.write("".join(new_parts))
+
+        ws_path = os.path.join(hypr_dir, "workspaces.lua")
+        if os.path.exists(ws_path):
+            with open(ws_path, "r", encoding="utf-8") as f:
+                lines = f.readlines()
+            filtered_lines = [l for l in lines if "HEADLESS" not in l and "VIRTUAL" not in l]
+            with open(ws_path, "w", encoding="utf-8") as f:
+                f.writelines(filtered_lines)
+    except Exception:
+        pass
+
+    try:
+        subprocess.run(["hyprctl", "reload"], capture_output=True, timeout=2)
+    except Exception:
+        pass
+
     for p in (icon_path, pid_path, socket_path):
         try:
             if os.path.exists(p):
