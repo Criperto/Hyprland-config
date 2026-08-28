@@ -6,17 +6,22 @@
 BACKEND="matugen"
 COLS16=""
 QUIET=0
+TARGET_MON=""
+TARGET_ALL=0
 ARGS=()
 while [[ $# -gt 0 ]]; do
     case "$1" in
         -b) BACKEND="$2"; shift 2 ;;
         --cols16) COLS16="$2"; shift 2 ;;
+        -m|--monitor) TARGET_MON="$2"; shift 2 ;;
+        --all) TARGET_ALL=1; shift ;;
         -q|--quiet) QUIET=1; shift ;;
         -h|--help)
-            echo "uso: $0 [-b <backend>] [--cols16 lighten|darken] [-q] /ruta/archivo"
-            echo "backend default: matugen"
-            echo "--cols16 omitido = sin cols16 (paleta cruda backend)"
-            echo "-q = silencioso"
+            echo "uso: $0 [-m <monitor>|--all] [-b <backend>] [--cols16 lighten|darken] [-q] /ruta/archivo"
+            echo "  -m, --monitor <mon>  Aplica el wallpaper solo al monitor especificado (ej. HDMI-A-1)"
+            echo "  --all                Aplica el wallpaper a todas las pantallas conectadas"
+            echo "  backend default:     matugen"
+            echo "  -q                   Silencioso"
             exit 0
             ;;
         *) ARGS+=("$1"); shift ;;
@@ -108,13 +113,32 @@ fi
 
 # ── Persist state ───────────────────────────────────────────────────────────
 step 55 "Guardando estado en cache"
-echo "$1" > "$CACHE_DIR/current"
+ABS_WALL_PATH=$(realpath "$1" 2>/dev/null || echo "$1")
 
-# ── Update wallpaper.conf recents ───────────────────────────────────────────
-step 60 "Actualizando recientes en wallpaper.conf"
+if [[ -n "$TARGET_MON" ]]; then
+    info "Guardando wallpaper para monitor: $TARGET_MON"
+    echo "$1" > "$CACHE_DIR/current_$TARGET_MON"
+    # Si es el monitor enfocado o primario, actualizar también el fallback global
+    FOCUSED_MON=$(hyprctl monitors -j 2>/dev/null | jq -r '.[] | select(.focused == true) | .name' 2>/dev/null || echo "")
+    if [[ -z "$FOCUSED_MON" || "$FOCUSED_MON" == "$TARGET_MON" || ! -f "$CACHE_DIR/current" ]]; then
+        echo "$1" > "$CACHE_DIR/current"
+    fi
+else
+    info "Guardando wallpaper global para todos los monitores"
+    echo "$1" > "$CACHE_DIR/current"
+    # Actualizar también los caches individuales de cada monitor activo
+    if command -v hyprctl >/dev/null 2>&1; then
+        MON_LIST=$(hyprctl monitors -j 2>/dev/null | jq -r '.[].name' 2>/dev/null || echo "")
+        for m in $MON_LIST; do
+            [[ -n "$m" ]] && echo "$1" > "$CACHE_DIR/current_$m"
+        done
+    fi
+fi
+
+# ── Update wallpaper.conf recents y monitor config ──────────────────────────
+step 60 "Actualizando recientes y configuración en wallpaper.conf"
 WALL_CONF="$HOME/.config/quickshell/config/wallpaper.conf"
 if [[ -f "$WALL_CONF" ]]; then
-    ABS_WALL_PATH=$(realpath "$1" 2>/dev/null || echo "$1")
     CURRENT_RECENTS=$(grep -E '^recents\s*=' "$WALL_CONF" | cut -d= -f2- | xargs)
     IFS='|' read -ra RECENTS_ARR <<< "$CURRENT_RECENTS"
     NEW_RECENTS=("$ABS_WALL_PATH")
@@ -129,10 +153,12 @@ if [[ -f "$WALL_CONF" ]]; then
         NEW_RECENTS+=("$r")
     done
     NEW_RECENTS_STR=$(IFS='|'; echo "${NEW_RECENTS[*]}")
-    CONF_FILE="$WALL_CONF" NEW_VAL="$NEW_RECENTS_STR" python3 -c '
+    CONF_FILE="$WALL_CONF" NEW_VAL="$NEW_RECENTS_STR" T_MON="$TARGET_MON" W_PATH="$ABS_WALL_PATH" python3 -c '
 import os, sys, re
 conf = os.environ.get("CONF_FILE")
 val = os.environ.get("NEW_VAL")
+t_mon = os.environ.get("T_MON")
+w_path = os.environ.get("W_PATH")
 if not conf or not os.path.exists(conf):
     sys.exit(0)
 try:
@@ -142,6 +168,13 @@ try:
         content = re.sub(r"^recents\s*=.*$", f"recents = {val}", content, flags=re.M)
     else:
         content = content.rstrip() + f"\n\nrecents = {val}\n"
+    if t_mon:
+        key = f"monitor.{t_mon}.wallpaper"
+        pattern = rf"^{re.escape(key)}\s*=.*$"
+        if re.search(pattern, content, re.M):
+            content = re.sub(pattern, f"{key} = {w_path}", content, flags=re.M)
+        else:
+            content = content.rstrip() + f"\n{key} = {w_path}\n"
     with open(conf, "w", encoding="utf-8") as f:
         f.write(content)
 except Exception as e:
@@ -154,7 +187,13 @@ fi
 # parallax/zoom, así que la transición de awww no sería visible. Aplicar
 # al instante ahorra CPU/GPU del compositor.
 step 65 "Aplicando wallpaper (awww)"
-pgrep -x awww-daemon >/dev/null && awww img "$1" || true
+if pgrep -x awww-daemon >/dev/null; then
+    if [[ -n "$TARGET_MON" ]]; then
+        awww img -o "$TARGET_MON" "$1" || true
+    else
+        awww img "$1" || true
+    fi
+fi
 
 # ── Scripts Postrun ─────────────────────────────────────────────────────────
 POSTRUN_DIR="$HOME/.config/wal/postrun"
