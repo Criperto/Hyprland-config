@@ -8,6 +8,7 @@ COLS16=""
 QUIET=0
 TARGET_MON=""
 TARGET_ALL=0
+THEME_ONLY=0
 ARGS=()
 while [[ $# -gt 0 ]]; do
     case "$1" in
@@ -15,13 +16,15 @@ while [[ $# -gt 0 ]]; do
         --cols16) COLS16="$2"; shift 2 ;;
         -m|--monitor) TARGET_MON="$2"; shift 2 ;;
         --all) TARGET_ALL=1; shift ;;
+        --theme-only|--colors-only) THEME_ONLY=1; shift ;;
         -q|--quiet) QUIET=1; shift ;;
         -h|--help)
-            echo "uso: $0 [-m <monitor>|--all] [-b <backend>] [--cols16 lighten|darken] [-q] /ruta/archivo"
-            echo "  -m, --monitor <mon>  Aplica el wallpaper solo al monitor especificado (ej. HDMI-A-1)"
-            echo "  --all                Aplica el wallpaper a todas las pantallas conectadas"
-            echo "  backend default:     matugen"
-            echo "  -q                   Silencioso"
+            echo "uso: $0 [-m <monitor>|--all|--theme-only] [-b <backend>] [--cols16 lighten|darken] [-q] /ruta/archivo"
+            echo "  -m, --monitor <mon>         Aplica el wallpaper solo al monitor especificado (ej. HDMI-A-1)"
+            echo "  --all                       Aplica el wallpaper a todas las pantallas conectadas"
+            echo "  --theme-only, --colors-only Solo genera la paleta de pywal/tema, sin cambiar el fondo en pantalla"
+            echo "  backend default:            matugen"
+            echo "  -q                          Silencioso"
             exit 0
             ;;
         *) ARGS+=("$1"); shift ;;
@@ -138,49 +141,50 @@ else
     step 45 "Omitiendo generación de paleta (tema fijo o monitor no seleccionado como fuente)"
 fi
 
-# ── Persist state ───────────────────────────────────────────────────────────
-step 55 "Guardando estado en cache"
-ABS_WALL_PATH=$(realpath "$1" 2>/dev/null || echo "$1")
+if [[ "$THEME_ONLY" -eq 0 ]]; then
+    # ── Persist state ───────────────────────────────────────────────────────────
+    step 55 "Guardando estado en cache"
+    ABS_WALL_PATH=$(realpath "$1" 2>/dev/null || echo "$1")
 
-if [[ -n "$TARGET_MON" ]]; then
-    info "Guardando wallpaper para monitor: $TARGET_MON"
-    echo "$1" > "$CACHE_DIR/current_$TARGET_MON"
-    # Si es el monitor enfocado o primario, actualizar también el fallback global
-    FOCUSED_MON=$(hyprctl monitors -j 2>/dev/null | jq -r '.[] | select(.focused == true) | .name' 2>/dev/null || echo "")
-    if [[ -z "$FOCUSED_MON" || "$FOCUSED_MON" == "$TARGET_MON" || ! -f "$CACHE_DIR/current" ]]; then
+    if [[ -n "$TARGET_MON" ]]; then
+        info "Guardando wallpaper para monitor: $TARGET_MON"
+        echo "$1" > "$CACHE_DIR/current_$TARGET_MON"
+        # Si es el monitor enfocado o primario, actualizar también el fallback global
+        FOCUSED_MON=$(hyprctl monitors -j 2>/dev/null | jq -r '.[] | select(.focused == true) | .name' 2>/dev/null || echo "")
+        if [[ -z "$FOCUSED_MON" || "$FOCUSED_MON" == "$TARGET_MON" || ! -f "$CACHE_DIR/current" ]]; then
+            echo "$1" > "$CACHE_DIR/current"
+        fi
+    else
+        info "Guardando wallpaper global para todos los monitores"
         echo "$1" > "$CACHE_DIR/current"
+        # Actualizar también los caches individuales de cada monitor activo
+        if command -v hyprctl >/dev/null 2>&1; then
+            MON_LIST=$(hyprctl monitors -j 2>/dev/null | jq -r '.[].name' 2>/dev/null || echo "")
+            for m in $MON_LIST; do
+                [[ -n "$m" ]] && echo "$1" > "$CACHE_DIR/current_$m"
+            done
+        fi
     fi
-else
-    info "Guardando wallpaper global para todos los monitores"
-    echo "$1" > "$CACHE_DIR/current"
-    # Actualizar también los caches individuales de cada monitor activo
-    if command -v hyprctl >/dev/null 2>&1; then
-        MON_LIST=$(hyprctl monitors -j 2>/dev/null | jq -r '.[].name' 2>/dev/null || echo "")
-        for m in $MON_LIST; do
-            [[ -n "$m" ]] && echo "$1" > "$CACHE_DIR/current_$m"
-        done
-    fi
-fi
 
-# ── Update wallpaper.conf recents y monitor config ──────────────────────────
-step 60 "Actualizando recientes y configuración en wallpaper.conf"
-WALL_CONF="$HOME/.config/quickshell/config/wallpaper.conf"
-if [[ -f "$WALL_CONF" ]]; then
-    CURRENT_RECENTS=$(grep -E '^recents\s*=' "$WALL_CONF" | cut -d= -f2- | xargs)
-    IFS='|' read -ra RECENTS_ARR <<< "$CURRENT_RECENTS"
-    NEW_RECENTS=("$ABS_WALL_PATH")
-    for r in "${RECENTS_ARR[@]}"; do
-        r=$(echo "$r" | xargs)
-        if [[ -z "$r" || "$r" == "$ABS_WALL_PATH" ]]; then
-            continue
-        fi
-        if [[ "${#NEW_RECENTS[@]}" -ge 10 ]]; then
-            break
-        fi
-        NEW_RECENTS+=("$r")
-    done
-    NEW_RECENTS_STR=$(IFS='|'; echo "${NEW_RECENTS[*]}")
-    CONF_FILE="$WALL_CONF" NEW_VAL="$NEW_RECENTS_STR" T_MON="$TARGET_MON" W_PATH="$ABS_WALL_PATH" python3 -c '
+    # ── Update wallpaper.conf recents y monitor config ──────────────────────────
+    step 60 "Actualizando recientes y configuración en wallpaper.conf"
+    WALL_CONF="$HOME/.config/quickshell/config/wallpaper.conf"
+    if [[ -f "$WALL_CONF" ]]; then
+        CURRENT_RECENTS=$(grep -E '^recents\s*=' "$WALL_CONF" | cut -d= -f2- | xargs)
+        IFS='|' read -ra RECENTS_ARR <<< "$CURRENT_RECENTS"
+        NEW_RECENTS=("$ABS_WALL_PATH")
+        for r in "${RECENTS_ARR[@]}"; do
+            r=$(echo "$r" | xargs)
+            if [[ -z "$r" || "$r" == "$ABS_WALL_PATH" ]]; then
+                continue
+            fi
+            if [[ "${#NEW_RECENTS[@]}" -ge 10 ]]; then
+                break
+            fi
+            NEW_RECENTS+=("$r")
+        done
+        NEW_RECENTS_STR=$(IFS='|'; echo "${NEW_RECENTS[*]}")
+        CONF_FILE="$WALL_CONF" NEW_VAL="$NEW_RECENTS_STR" T_MON="$TARGET_MON" W_PATH="$ABS_WALL_PATH" python3 -c '
 import os, sys, re
 conf = os.environ.get("CONF_FILE")
 val = os.environ.get("NEW_VAL")
@@ -207,6 +211,9 @@ try:
 except Exception as e:
     sys.exit(1)
 '
+    fi
+else
+    info "Modo theme-only activo: omitiendo persistencia de wallpaper"
 fi
 
 # ── Scripts Postrun ─────────────────────────────────────────────────────────
