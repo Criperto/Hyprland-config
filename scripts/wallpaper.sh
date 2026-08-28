@@ -83,12 +83,39 @@ info "mean sat: $SAT_MEAN  →  $([ "$MONO" = "1" ] && echo "monocroma" || echo 
 
 # ── Check Theme Config ──────────────────────────────────────────────────────
 USE_WALLPAPER_COLOR="true"
-if [ "$FORCE_WALLPAPER_COLOR" != "true" ]; then
-    THEME_CONF="$HOME/.config/quickshell/config/theme.conf"
-    if [ -f "$THEME_CONF" ]; then
-        VAL=$(grep -E '^useWallpaperColor\s*=\s*' "$THEME_CONF" | cut -d= -f2 | tr -d '[:space:]')
-        if [ "$VAL" = "false" ]; then
-            USE_WALLPAPER_COLOR="false"
+THEME_SRC="primary"
+THEME_CONF="$HOME/.config/quickshell/config/theme.conf"
+if [ -f "$THEME_CONF" ]; then
+    VAL=$(grep -E '^useWallpaperColor\s*=\s*' "$THEME_CONF" | cut -d= -f2 | tr -d '[:space:]')
+    if [ "$VAL" = "false" ]; then
+        USE_WALLPAPER_COLOR="false"
+    fi
+    SRC=$(grep -E '^wallpaperColorSource\s*=\s*' "$THEME_CONF" | cut -d= -f2 | tr -d '[:space:]')
+    if [ -n "$SRC" ]; then
+        THEME_SRC="$SRC"
+    fi
+fi
+
+# Decidir si este monitor debe generar la paleta
+SHOULD_GENERATE_PALETTE=1
+if [ "$FORCE_WALLPAPER_COLOR" != "true" ] && [ -n "$TARGET_MON" ]; then
+    if [ "$THEME_SRC" = "primary" ]; then
+        PRIMARY_MON=$(hyprctl monitors -j 2>/dev/null | jq -r '.[0].name' 2>/dev/null || echo "")
+        if [[ -n "$PRIMARY_MON" && "$TARGET_MON" != "$PRIMARY_MON" ]]; then
+            SHOULD_GENERATE_PALETTE=0
+            info "Monitor $TARGET_MON no es la fuente de color ($THEME_SRC); omitiendo pywal"
+        fi
+    elif [ "$THEME_SRC" = "focused" ]; then
+        FOCUSED_MON=$(hyprctl monitors -j 2>/dev/null | jq -r '.[] | select(.focused == true) | .name' 2>/dev/null || echo "")
+        if [[ -n "$FOCUSED_MON" && "$TARGET_MON" != "$FOCUSED_MON" ]]; then
+            SHOULD_GENERATE_PALETTE=0
+            info "Monitor $TARGET_MON no es el enfocado; omitiendo pywal"
+        fi
+    else
+        # Monitor específico (ej. "HDMI-A-1")
+        if [ "$TARGET_MON" != "$THEME_SRC" ]; then
+            SHOULD_GENERATE_PALETTE=0
+            info "Monitor $TARGET_MON no coincide con la fuente configurada ($THEME_SRC); omitiendo pywal"
         fi
     fi
 fi
@@ -97,7 +124,7 @@ fi
 WAL_FLAGS=(-q --backend "$BACKEND")
 [[ -n "$COLS16" ]] && WAL_FLAGS+=(--cols16 "$COLS16")
 
-if [ "$USE_WALLPAPER_COLOR" = "true" ]; then
+if [ "$USE_WALLPAPER_COLOR" = "true" ] && [ "$SHOULD_GENERATE_PALETTE" = "1" ]; then
     if [ "$MONO" = "1" ]; then
         step 45 "Generando paleta (mono → backend wal forzado)"
         magick "$WAL_SRC" -modulate 100,0 /dev/shm/qs_wal_gray.png
@@ -106,9 +133,9 @@ if [ "$USE_WALLPAPER_COLOR" = "true" ]; then
         step 45 "Generando paleta (backend $BACKEND)"
         wal -i "$WAL_SRC" "${WAL_FLAGS[@]}" 2>&1 | grep -v "^Error: open /dev/tty" || true
     fi
-    info "color1: $(sed -n '2p' ~/.cache/wal/colors)"
+    info "color1: $(sed -n '2p' ~/.cache/wal/colors 2>/dev/null || echo "")"
 else
-    step 45 "Omitiendo generación de paleta (tema personalizado activo)"
+    step 45 "Omitiendo generación de paleta (tema fijo o monitor no seleccionado como fuente)"
 fi
 
 # ── Persist state ───────────────────────────────────────────────────────────
