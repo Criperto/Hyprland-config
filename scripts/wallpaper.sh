@@ -182,19 +182,6 @@ except Exception as e:
 '
 fi
 
-# ── Wallpaper backend ───────────────────────────────────────────────────────
-# Sin transición: el Background.qml del shell pinta una capa encima con
-# parallax/zoom, así que la transición de awww no sería visible. Aplicar
-# al instante ahorra CPU/GPU del compositor.
-step 65 "Aplicando wallpaper (awww)"
-if pgrep -x awww-daemon >/dev/null; then
-    if [[ -n "$TARGET_MON" ]]; then
-        awww img -o "$TARGET_MON" "$1" || true
-    else
-        awww img "$1" || true
-    fi
-fi
-
 # ── Scripts Postrun ─────────────────────────────────────────────────────────
 POSTRUN_DIR="$HOME/.config/wal/postrun"
 if [[ -d "$POSTRUN_DIR" ]]; then
