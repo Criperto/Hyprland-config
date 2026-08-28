@@ -137,6 +137,14 @@ for i = 1, 10 do
 	hl.bind(mainMod .. " + SHIFT + " .. key, hl.dsp.window.move({ workspace = i }))
 end
 
+-- Bucle dinámico para los workspaces 11-20 (Monitor Secundario / Virtual)
+for i = 1, 10 do
+	local ws = i + 10
+	local key = tostring(i % 10)
+	hl.bind(mainMod .. " + ALT + " .. key, hl.dsp.focus({ workspace = ws }))
+	hl.bind(mainMod .. " + ALT + SHIFT + " .. key, hl.dsp.window.move({ workspace = ws }))
+end
+
 -- Scroll de workspaces con el mouse
 --Name: "config.shortcuts.workspace_prev"
 hl.bind(mainMod .. " + mouse_down", hl.dsp.focus({ workspace = "e-1" }))
