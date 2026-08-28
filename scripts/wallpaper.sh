@@ -149,9 +149,7 @@ if [[ "$THEME_ONLY" -eq 0 ]]; then
     if [[ -n "$TARGET_MON" ]]; then
         info "Guardando wallpaper para monitor: $TARGET_MON"
         echo "$1" > "$CACHE_DIR/current_$TARGET_MON"
-        # Si es el monitor enfocado o primario, actualizar también el fallback global
-        FOCUSED_MON=$(hyprctl monitors -j 2>/dev/null | jq -r '.[] | select(.focused == true) | .name' 2>/dev/null || echo "")
-        if [[ -z "$FOCUSED_MON" || "$FOCUSED_MON" == "$TARGET_MON" || ! -f "$CACHE_DIR/current" ]]; then
+        if [[ ! -f "$CACHE_DIR/current" ]]; then
             echo "$1" > "$CACHE_DIR/current"
         fi
     else
