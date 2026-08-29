@@ -141,8 +141,8 @@ end
 for i = 1, 10 do
 	local ws = i + 10
 	local key = tostring(i % 10)
-	hl.bind(mainMod .. " + ALT + " .. key, hl.dsp.focus({ workspace = ws }))
-	hl.bind(mainMod .. " + ALT + SHIFT + " .. key, hl.dsp.window.move({ workspace = ws }))
+	hl.bind(mainMod .. " + CTRL + " .. key, hl.dsp.focus({ workspace = ws }))
+	hl.bind(mainMod .. " + CTRL + SHIFT + " .. key, hl.dsp.window.move({ workspace = ws }))
 end
 
 -- Scroll de workspaces con el mouse
