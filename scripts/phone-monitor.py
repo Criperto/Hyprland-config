@@ -197,10 +197,10 @@ subprocess.run(["hyprctl", "reload"], capture_output=True, timeout=2)
 # Breve espera para que el compositor exponga el wl_output global
 time.sleep(0.3)
 
-# Iniciar wayvnc con redirección de logs
+# Iniciar wayvnc con aceleración por GPU y redirección de logs
 wayvnc_log = open(log_path, "w", encoding="utf-8")
 wayvnc_proc = subprocess.Popen([
-    "wayvnc", "--max-fps=60", f"--output={actual_output}", f"0.0.0.0:{PORT}"
+    "wayvnc", "--gpu", "--max-fps=120", "--render-cursor", f"-S={socket_path}", f"--output={actual_output}", f"0.0.0.0:{PORT}"
 ], stdout=wayvnc_log, stderr=wayvnc_log)
 
 # Verificar si wayvnc falló al arrancar
