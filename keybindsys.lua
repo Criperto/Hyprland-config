@@ -92,7 +92,7 @@ hl.bind(mainMod .. " + P", hl.dsp.window.pseudo())
 --Name: "config.shortcuts.close"
 hl.bind(mainMod .. " + W", hl.dsp.window.close())
 --Name: "config.shortcuts.float"
-hl.bind(mainMod .. " + SHIFT + F", hl.dsp.window.float({ action = "toggle" }))
+hl.bind(mainMod .. " + F", hl.dsp.window.float({ action = "toggle" }))
 --Name: "config.shortcuts.kill"
 hl.bind(mainMod .. " + SHIFT + W", hl.dsp.window.kill())
 
