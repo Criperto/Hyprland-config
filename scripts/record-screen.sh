@@ -635,7 +635,7 @@ _start_segment() {
 
         GSR_OUTPUT_TMP=$(mktemp)
         if [ "$HIGH" -eq 1 ] && [ -n "$VIDEO_BITRATE_HD" ] && [ "$VIDEO_BITRATE_HD" -gt 0 ] 2>/dev/null; then
-            gpu-screen-recorder "${gsr_source_args[@]}" -f "$FPS" -k "$GSR_CODEC" -b "${VIDEO_BITRATE_HD}" "${gsr_audio_args[@]}" -o "$VIDEO_TMP" > "$GSR_OUTPUT_TMP" 2>&1 &
+            gpu-screen-recorder "${gsr_source_args[@]}" -f "$FPS" -k "$GSR_CODEC" -bm cbr -q "${VIDEO_BITRATE_HD}" "${gsr_audio_args[@]}" -o "$VIDEO_TMP" > "$GSR_OUTPUT_TMP" 2>&1 &
         else
             gpu-screen-recorder "${gsr_source_args[@]}" -f "$FPS" -k "$GSR_CODEC" "${gsr_audio_args[@]}" -o "$VIDEO_TMP" > "$GSR_OUTPUT_TMP" 2>&1 &
         fi
