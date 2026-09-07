@@ -103,8 +103,23 @@ VIDEO_CODEC_NORMAL=$(read_config_val "videoCodecNormal")
 VIDEO_CODEC_HD=$(read_config_val "videoCodecHd")
 [ -z "$VIDEO_CODEC_HD" ] && VIDEO_CODEC_HD="h264_vaapi"
 
-VIDEO_BITRATE_HD=$(read_config_val "videoBitrateHd")
-[ -z "$VIDEO_BITRATE_HD" ] && VIDEO_BITRATE_HD=0
+_parse_video_bitrate() {
+    local val="$1"
+    [ -z "$val" ] || [ "$val" = "0" ] && echo "0" && return
+    case "$val" in
+        *[Kk])
+            echo "${val%[Kk]}"
+            ;;
+        *[Mm])
+            echo "$(( ${val%[Mm]} * 1000 ))"
+            ;;
+        *)
+            echo "$(( val * 1000 ))"
+            ;;
+    esac
+}
+
+VIDEO_BITRATE_HD=$(_parse_video_bitrate "$(read_config_val "videoBitrateHd")")
 
 RECORDER_NORMAL=$(read_config_val "recorderNormal")
 [ -z "$RECORDER_NORMAL" ] && RECORDER_NORMAL="wf-recorder"
@@ -178,7 +193,7 @@ while [ $# -gt 0 ]; do
         --codec-hd|-codec-hd)     CODEC_HD="$2"; shift 2 ;;
         --video-codec-normal|-video-codec-normal) VIDEO_CODEC_NORMAL="$2"; shift 2 ;;
         --video-codec-hd|-video-codec-hd)     VIDEO_CODEC_HD="$2"; shift 2 ;;
-        --video-bitrate-hd|-video-bitrate-hd) VIDEO_BITRATE_HD="$2"; shift 2 ;;
+        --video-bitrate-hd|-video-bitrate-hd) VIDEO_BITRATE_HD=$(_parse_video_bitrate "$2"); shift 2 ;;
         --audio-sink|-audio-sink)   AUDIO_SINK="$2"; shift 2 ;;
         --audio-source|-audio-source) AUDIO_SOURCE="$2"; MIC_DEV="$2"; shift 2 ;;
         --fps-auto|-fps-auto)       FPS_AUTO="$2"; shift 2 ;;
@@ -618,7 +633,7 @@ _start_segment() {
         local gsr_source_args=( -w "$MONITOR_NAME" )
 
         if [ "$HIGH" -eq 1 ] && [ -n "$VIDEO_BITRATE_HD" ] && [ "$VIDEO_BITRATE_HD" -gt 0 ] 2>/dev/null; then
-            gpu-screen-recorder "${gsr_source_args[@]}" -f "$FPS" -k "$GSR_CODEC" -b "${VIDEO_BITRATE_HD}M" "${gsr_audio_args[@]}" -o "$VIDEO_TMP" &>/dev/null &
+            gpu-screen-recorder "${gsr_source_args[@]}" -f "$FPS" -k "$GSR_CODEC" -b "${VIDEO_BITRATE_HD}" "${gsr_audio_args[@]}" -o "$VIDEO_TMP" &>/dev/null &
         else
             gpu-screen-recorder "${gsr_source_args[@]}" -f "$FPS" -k "$GSR_CODEC" "${gsr_audio_args[@]}" -o "$VIDEO_TMP" &>/dev/null &
         fi
