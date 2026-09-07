@@ -353,6 +353,7 @@ TIMESTAMP="$(date +%Y-%m-%d_%H-%M-%S)"
 VIDEO_TMP=""
 DESK_TMP=""
 MIC_TMP=""
+GSR_OUTPUT_TMP=""
 if [ "$HIGH" -eq 1 ]; then
     AUDIO_CODEC="$CODEC_HD"
     AUDIO_BITRATE="160k"
@@ -632,10 +633,11 @@ _start_segment() {
 
         local gsr_source_args=( -w "$MONITOR_NAME" )
 
+        GSR_OUTPUT_TMP=$(mktemp)
         if [ "$HIGH" -eq 1 ] && [ -n "$VIDEO_BITRATE_HD" ] && [ "$VIDEO_BITRATE_HD" -gt 0 ] 2>/dev/null; then
-            gpu-screen-recorder "${gsr_source_args[@]}" -f "$FPS" -k "$GSR_CODEC" -b "${VIDEO_BITRATE_HD}" "${gsr_audio_args[@]}" -o "$VIDEO_TMP" &>/dev/null &
+            gpu-screen-recorder "${gsr_source_args[@]}" -f "$FPS" -k "$GSR_CODEC" -b "${VIDEO_BITRATE_HD}" "${gsr_audio_args[@]}" -o "$VIDEO_TMP" > "$GSR_OUTPUT_TMP" 2>&1 &
         else
-            gpu-screen-recorder "${gsr_source_args[@]}" -f "$FPS" -k "$GSR_CODEC" "${gsr_audio_args[@]}" -o "$VIDEO_TMP" &>/dev/null &
+            gpu-screen-recorder "${gsr_source_args[@]}" -f "$FPS" -k "$GSR_CODEC" "${gsr_audio_args[@]}" -o "$VIDEO_TMP" > "$GSR_OUTPUT_TMP" 2>&1 &
         fi
         WF_PID=$!
         AUDIO_PID=""
@@ -756,8 +758,13 @@ _start_segment
 sleep 0.5
 if [ -z "$WF_PID" ] || ! kill -0 "$WF_PID" 2>/dev/null; then
     echo "Error: El grabador de video ($RECORDER) no pudo arrancar."
+    if [ -f "$GSR_OUTPUT_TMP" ] && [ -s "$GSR_OUTPUT_TMP" ]; then
+        echo "--- Salida del grabador ---"
+        cat "$GSR_OUTPUT_TMP"
+        echo "----------------------------"
+    fi
     _restore_mic_volume
-    rm -f "$STATUS_FILE" "$PID_FILE"
+    rm -f "$STATUS_FILE" "$PID_FILE" "$GSR_OUTPUT_TMP"
     exit 1
 fi
 
@@ -857,7 +864,7 @@ cleanup() {
     _restore_mic_volume
 
     # Señal inmediata de "grabación terminada" — el mux viene después
-    rm -f "$STATUS_FILE" "$PID_FILE"
+    rm -f "$STATUS_FILE" "$PID_FILE" "$GSR_OUTPUT_TMP"
 
     if [ "${#VIDEO_PARTS[@]}" -eq 0 ]; then
         echo "Error: Sin segmentos válidos de video."
