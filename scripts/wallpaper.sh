@@ -37,6 +37,14 @@ if [ -z "$1" ]; then
     exit 1
 fi
 
+# Si no se especificó monitor ni --all, intentar detectar el monitor enfocado en Hyprland
+if [[ -z "$TARGET_MON" && "$TARGET_ALL" -eq 0 ]] && command -v hyprctl >/dev/null 2>&1; then
+    FOCUSED_MON=$(hyprctl monitors -j 2>/dev/null | jq -r '.[] | select(.focused == true) | .name' 2>/dev/null || echo "")
+    if [[ -n "$FOCUSED_MON" ]]; then
+        TARGET_MON="$FOCUSED_MON"
+    fi
+fi
+
 # ── Progreso ────────────────────────────────────────────────────────────────
 C_RST=$'\033[0m'
 C_DIM=$'\033[2m'
@@ -182,11 +190,12 @@ if [[ "$THEME_ONLY" -eq 0 ]]; then
             NEW_RECENTS+=("$r")
         done
         NEW_RECENTS_STR=$(IFS='|'; echo "${NEW_RECENTS[*]}")
-        CONF_FILE="$WALL_CONF" NEW_VAL="$NEW_RECENTS_STR" T_MON="$TARGET_MON" W_PATH="$ABS_WALL_PATH" python3 -c '
+        CONF_FILE="$WALL_CONF" NEW_VAL="$NEW_RECENTS_STR" T_MON="$TARGET_MON" T_ALL="$TARGET_ALL" W_PATH="$ABS_WALL_PATH" python3 -c '
 import os, sys, re
 conf = os.environ.get("CONF_FILE")
 val = os.environ.get("NEW_VAL")
 t_mon = os.environ.get("T_MON")
+t_all = os.environ.get("T_ALL") == "1"
 w_path = os.environ.get("W_PATH")
 if not conf or not os.path.exists(conf):
     sys.exit(0)
@@ -204,6 +213,8 @@ try:
             content = re.sub(pattern, f"{key} = {w_path}", content, flags=re.M)
         else:
             content = content.rstrip() + f"\n{key} = {w_path}\n"
+    elif t_all:
+        content = re.sub(r"^(monitor\.[^.]+\.wallpaper)\s*=.*$", rf"\1 = {w_path}", content, flags=re.M)
     with open(conf, "w", encoding="utf-8") as f:
         f.write(content)
 except Exception as e:
