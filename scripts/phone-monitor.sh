@@ -65,7 +65,21 @@ stop_existing() {
         sed -i '/HEADLESS\|VIRTUAL/d' "$hypr_dir/workspaces.lua" 2>/dev/null || true
     fi
     if [[ -f "$hypr_dir/monitors.lua" ]]; then
-        sed -i '/hl.monitor({/,/})/ { /HEADLESS\|VIRTUAL/ { d } }' "$hypr_dir/monitors.lua" 2>/dev/null || true
+        python3 -c '
+import re, os
+mon_file = os.path.expanduser("~/.config/hypr/monitors.lua")
+if os.path.isfile(mon_file):
+    with open(mon_file, "r", encoding="utf-8") as f:
+        content = f.read()
+    pattern = re.compile(r"\bhl\.monitor\s*\(\s*\{[\s\S]*?\}\s*\)\s*", re.DOTALL)
+    cleaned = pattern.sub(
+        lambda m: "" if ("HEADLESS" in m.group(0) or "VIRTUAL" in m.group(0) or "output" not in m.group(0)) else m.group(0),
+        content
+    )
+    cleaned = re.sub(r"\n{3,}", "\n\n", cleaned.strip()) + "\n"
+    with open(mon_file, "w", encoding="utf-8") as f:
+        f.write(cleaned)
+' 2>/dev/null || true
     fi
     if command -v hyprctl >/dev/null 2>&1; then
         hyprctl reload >/dev/null 2>&1 || true
