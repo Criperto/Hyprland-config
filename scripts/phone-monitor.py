@@ -155,41 +155,46 @@ hypr_dir = os.path.expanduser("~/.config/hypr")
 ws_path = os.path.join(hypr_dir, "workspaces.lua")
 mon_path = os.path.join(hypr_dir, "monitors.lua")
 
-# 1. Registrar monitor en monitors.lua si no está
+# 1. Registrar monitor en monitors.lua (limpiando previos o malformados)
 if os.path.exists(mon_path):
     with open(mon_path, "r", encoding="utf-8") as f:
         existing_mon = f.read()
+    pattern = re.compile(r"\bhl\.monitor\s*\(\s*\{[\s\S]*?\}\s*\)\s*", re.DOTALL)
+    existing_mon = pattern.sub(
+        lambda m: "" if ("HEADLESS" in m.group(0) or "VIRTUAL" in m.group(0) or "output" not in m.group(0)) else m.group(0),
+        existing_mon
+    )
+    existing_mon = re.sub(r"\n{3,}", "\n\n", existing_mon.strip()) + "\n"
 else:
     existing_mon = ""
 
-if actual_output not in existing_mon:
-    new_mon_block = f'\nhl.monitor({{\n    output    = "{actual_output}",\n    mode      = "{RES}@{HZ}",\n    position  = "{POS}",\n    scale     = {SCALE},\n}})\n'
-    try:
-        with open(mon_path, "a", encoding="utf-8") as f:
-            f.write(new_mon_block)
-    except Exception:
-        pass
+new_mon_block = f'\nhl.monitor({{\n    output    = "{actual_output}",\n    mode      = "{RES}@{HZ}",\n    position  = "{POS}",\n    scale     = {SCALE},\n}})\n'
+try:
+    with open(mon_path, "w", encoding="utf-8") as f:
+        f.write(existing_mon.rstrip() + "\n" + new_mon_block)
+except Exception:
+    pass
 
 # 2. Registrar 10 workspaces (11..20) en workspaces.lua y aplicar en vivo
 if os.path.exists(ws_path):
     with open(ws_path, "r", encoding="utf-8") as f:
-        existing_ws = f.read()
+        existing_ws_lines = f.readlines()
+    existing_ws = "".join([l for l in existing_ws_lines if "HEADLESS" not in l and "VIRTUAL" not in l])
 else:
     existing_ws = ""
 
-if actual_output not in existing_ws:
-    new_ws_lines = []
-    for ws in range(11, 21):
-        def_flag = ", default = true" if ws == 11 else ""
-        new_ws_lines.append(f'hl.workspace_rule({{ workspace = "{ws}", monitor = "{actual_output}"{def_flag} }})\n')
-        def_kw = ",default:true" if ws == 11 else ""
-        subprocess.run(["hyprctl", "keyword", "workspace", f"{ws},monitor:{actual_output}{def_kw}"], capture_output=True, timeout=1)
-    
-    try:
-        with open(ws_path, "a", encoding="utf-8") as f:
-            f.writelines(new_ws_lines)
-    except Exception:
-        pass
+new_ws_lines = []
+for ws in range(11, 21):
+    def_flag = ", default = true" if ws == 11 else ""
+    new_ws_lines.append(f'hl.workspace_rule({{ workspace = "{ws}", monitor = "{actual_output}"{def_flag} }})\n')
+    def_kw = ",default:true" if ws == 11 else ""
+    subprocess.run(["hyprctl", "keyword", "workspace", f"{ws},monitor:{actual_output}{def_kw}"], capture_output=True, timeout=1)
+
+try:
+    with open(ws_path, "w", encoding="utf-8") as f:
+        f.write(existing_ws.rstrip() + "\n" + "".join(new_ws_lines))
+except Exception:
+    pass
 
 # Recargar Hyprland para sincronizar los workspaces en Quickshell y el compositor
 subprocess.run(["hyprctl", "reload"], capture_output=True, timeout=2)
@@ -323,19 +328,14 @@ def cleanup():
         if os.path.exists(mon_path):
             with open(mon_path, "r", encoding="utf-8") as f:
                 content = f.read()
-            parts = content.split("hl.monitor({")
-            new_parts = [parts[0]]
-            for p in parts[1:]:
-                if "HEADLESS" in p or "VIRTUAL" in p:
-                    end_idx = p.find("})")
-                    if end_idx != -1:
-                        remainder = p[end_idx + 2:].lstrip("\r\n")
-                        if remainder:
-                            new_parts.append(remainder)
-                else:
-                    new_parts.append("hl.monitor({" + p)
+            pattern = re.compile(r"\bhl\.monitor\s*\(\s*\{[\s\S]*?\}\s*\)\s*", re.DOTALL)
+            cleaned = pattern.sub(
+                lambda m: "" if ("HEADLESS" in m.group(0) or "VIRTUAL" in m.group(0) or "output" not in m.group(0)) else m.group(0),
+                content
+            )
+            cleaned = re.sub(r"\n{3,}", "\n\n", cleaned.strip()) + "\n"
             with open(mon_path, "w", encoding="utf-8") as f:
-                f.write("".join(new_parts))
+                f.write(cleaned)
 
         ws_path = os.path.join(hypr_dir, "workspaces.lua")
         if os.path.exists(ws_path):
