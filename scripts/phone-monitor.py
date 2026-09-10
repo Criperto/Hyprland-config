@@ -21,7 +21,13 @@ PORT = int(sys.argv[2]) if len(sys.argv) > 2 else 5900
 RES = sys.argv[3] if len(sys.argv) > 3 else "1920x1080"
 SCALE = sys.argv[4] if len(sys.argv) > 4 else "1.5"
 POS = sys.argv[5] if len(sys.argv) > 5 else "210x1050"
-HZ = "60"
+HZ = sys.argv[6] if len(sys.argv) > 6 else "60"
+
+if "@" in RES:
+    parts = RES.split("@", 1)
+    RES = parts[0]
+    if len(sys.argv) <= 6:
+        HZ = parts[1]
 
 # ── SVG Embebido de monitor.svg ───────────────────────────────────────────────
 SVG_ICON = '''<svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 -960 960 960" width="24px" fill="#ffffff"><path d="M240-120v-80l40-40H160q-33 0-56.5-23.5T80-320v-440q0-33 23.5-56.5T160-840h640q33 0 56.5 23.5T880-760v440q0 33-23.5 56.5T800-240H680l40 40v80H240Zm-80-200h640v-440H160v440Zm0 0v-440 440Z"/></svg>'''
@@ -205,7 +211,7 @@ time.sleep(0.3)
 # Iniciar wayvnc con aceleración por GPU y redirección de logs
 wayvnc_log = open(log_path, "w", encoding="utf-8")
 wayvnc_proc = subprocess.Popen([
-    "wayvnc", "--gpu", "--max-fps=120", "--render-cursor", f"-S={socket_path}", f"--output={actual_output}", f"0.0.0.0:{PORT}"
+    "wayvnc", "--gpu", f"--max-fps={HZ}", f"-S={socket_path}", f"--output={actual_output}", f"0.0.0.0:{PORT}"
 ], stdout=wayvnc_log, stderr=wayvnc_log)
 
 # Verificar si wayvnc falló al arrancar
@@ -236,7 +242,7 @@ if has_adb:
     notif_body += f"\nCable USB (ADB): 127.0.0.1:{PORT}"
 elif usb_ip:
     notif_body += f"\nAnclaje USB: {usb_ip}:{PORT}"
-notif_body += f"\nMonitor: {actual_output} ({RES} @ {SCALE}x)"
+notif_body += f"\nMonitor: {actual_output} ({RES}@{HZ}Hz @ {SCALE}x)"
 
 subprocess.Popen([
     "notify-send", "-a", "Monitor Virtual", "-i", icon_path,
@@ -259,7 +265,7 @@ app = QApplication(sys.argv)
 app.setQuitOnLastWindowClosed(False)
 
 tray = QSystemTrayIcon(QIcon(icon_path))
-tray.setToolTip(f"📱 Monitor Virtual ({actual_output})\n{RES} ({SCALE}x)\nWi-Fi: {local_ip}:{PORT}")
+tray.setToolTip(f"📱 Monitor Virtual ({actual_output})\n{RES}@{HZ}Hz ({SCALE}x)\nWi-Fi: {local_ip}:{PORT}")
 
 menu = QMenu()
 
