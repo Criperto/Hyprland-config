@@ -6,6 +6,7 @@
 #   ~/.config/hypr/scripts/phone-monitor.sh                      # Iniciar o reiniciar monitor
 #   ~/.config/hypr/scripts/phone-monitor.sh 1920x1080 1.25       # Custom escala
 #   ~/.config/hypr/scripts/phone-monitor.sh 1920x1080 1.5 0x0    # Custom posición
+#   ~/.config/hypr/scripts/phone-monitor.sh --help               # Ver ayuda detallada y ejemplos
 #   ~/.config/hypr/scripts/phone-monitor.sh --stop               # Detener monitor activo
 # ─────────────────────────────────────────────────────────────────────────────
 
@@ -88,8 +89,98 @@ if os.path.isfile(mon_file):
     sleep 0.2
 }
 
+# ── Función de Ayuda (--help / -h) ─────────────────────────────────────────────
+show_help() {
+    cat << 'EOF'
+[0;32m[1m══════════════════════════════════════════════════════════════════════════════[0m
+[0;32m[1m  📱 phone-monitor.sh — Monitor virtual para Celular / Tablet en Hyprland     [0m
+[0;32m[1m══════════════════════════════════════════════════════════════════════════════[0m
+
+Crea una pantalla virtual headless en Hyprland y la transmite en tiempo real
+mediante VNC (wayvnc) para usar un celular o tablet como segundo monitor.
+
+[1mUSO:[0m
+  ~/.config/hypr/scripts/phone-monitor.sh [OPCIONES]
+  ~/.config/hypr/scripts/phone-monitor.sh [RESOLUCIÓN] [ESCALA] [POSICIÓN]
+
+[1mBANDERAS Y COMANDOS:[0m
+  [0;36m-h, --help, help[0m           Muestra esta ayuda detallada y ejemplos de uso.
+  [0;31m-s, --stop, stop[0m           Detiene el monitor virtual activo y limpia
+                             procesos, túneles y configuraciones en Hyprland.
+
+[1mPARÁMETROS POSICIONALES:[0m
+  [1m1. RESOLUCIÓN[0m   (Por defecto: [0;32m1920x1080[0m)
+     Resolución en formato [3mANCHOxALTO[0m.
+     Ajusta este valor a la resolución de tu dispositivo para que ocupe
+     la pantalla completa sin bandas negras ni deformaciones.
+
+  [1m2. ESCALA[0m       (Por defecto: [0;32m1.5[0m)
+     Factor de escala UI de Hyprland (ej. 1, 1.25, 1.5, 1.75, 2).
+     En paneles pequeños de alta densidad (FHD+, 2K) un valor entre 1.5x
+     y 1.75x permite leer texto y pulsar botones cómodamente.
+
+  [1m3. POSICIÓN[0m     (Por defecto: [0;32m210x1050[0m)
+     Coordenadas relativas en el lienzo de monitores ([3mXxY[0m).
+     • [0;32m210x1050[0m : Abajo centrado de una pantalla de 1680x1050.
+     • [0;32m1680x0[0m   : A la derecha del monitor principal HDMI (1680x1050).
+     • [0;32mauto[0m     : Ubicación automática asignada por Hyprland.
+     • [0;32m0x0[0m      : En el origen superior izquierdo.
+
+[1mEJEMPLOS COMUNES:[0m
+  [2m# Iniciar con valores por defecto (1080p abajo centrado, escala 1.5x):[0m
+  [0;36m~/.config/hypr/scripts/phone-monitor.sh[0m
+
+  [2m# Motorola Moto G42 (2400x1080 horizontal, 20:9 pantalla completa):[0m
+  [0;36m~/.config/hypr/scripts/phone-monitor.sh 2400x1080 1.5[0m
+
+  [2m# Moto G42 a la derecha del monitor principal HDMI:[0m
+  [0;36m~/.config/hypr/scripts/phone-monitor.sh 2400x1080 1.5 1680x0[0m
+
+  [2m# Moto G42 en modo vertical (lectura de código, chats, redes):[0m
+  [0;36m~/.config/hypr/scripts/phone-monitor.sh 1080x2400 1.75[0m
+
+  [2m# Tablet 2K (ej. 2000x1200):[0m
+  [0;36m~/.config/hypr/scripts/phone-monitor.sh 2000x1200 1.33[0m
+
+  [2m# Detener el monitor virtual y liberar recursos:[0m
+  [0;31m~/.config/hypr/scripts/phone-monitor.sh --stop[0m
+
+[1mMÉTODOS DE CONEXIÓN EN TU DISPOSITIVO (Cliente VNC):[0m
+  Recomendado en Android: [1mAVNC[0m (código abierto, disponible en F-Droid/Play Store).
+
+  [1m1. Wi-Fi (Ambos en la misma red):[0m
+     Conecta a la IP local mostrada en el banner (ej. [0;32m192.168.1.50:5900[0m).
+     Sin contraseña.
+
+  [1m2. Cable USB con Tethering (Compartir Internet por USB):[0m
+     Activa 'Compartir conexión por USB' en los ajustes de Android.
+     Conecta a la IP USB mostrada (ej. [0;36m192.168.42.x:5900[0m). Menor latencia.
+
+  [1m3. Cable USB con Depuración ADB (Máximo rendimiento - 60 FPS):[0m
+     Activa 'Depuración USB' en opciones de desarrollador de Android.
+     El script creará un túnel inverso automáticamente.
+     En tu cliente VNC ingresa: [0;36mlocalhost:5900[0m  o  [0;36m127.0.0.1:5900[0m
+
+[1mTIP PARA PANTALLA COMPLETA SIN BORDES NEGROS:[0m
+  En los ajustes de la conexión de tu cliente VNC (AVNC/bVNC):
+  • Configura el modo de escalado en [1m"1:1"[0m o [1m"Fill screen / Llenar pantalla"[0m.
+  • Al coincidir la resolución con el panel físico del móvil, ocupará el 100%.
+
+[1mBANDEJA DEL SISTEMA (System Tray):[0m
+  Al iniciar se agrega un icono en la barra de estado con opciones para
+  copiar las direcciones IP al portapapeles y un botón de desconexión rápida.
+[0;32m[1m──────────────────────────────────────────────────────────────────────────────[0m
+EOF
+}
+
+# ── Manejo de ayuda (--help / -h) ──────────────────────────────────────────────
+if [[ "${1:-}" == "--help" || "${1:-}" == "-h" || "${1:-}" == "help" ]]; then
+    show_help
+    exit 0
+fi
+
 # ── Manejo de bandera --stop ──────────────────────────────────────────────────
-if [[ "${1:-}" == "--stop" || "${1:-}" == "stop" ]]; then
+if [[ "${1:-}" == "--stop" || "${1:-}" == "stop" || "${1:-}" == "-s" ]]; then
     stop_existing false
     echo -e "\033[0;32m✓ Monitor virtual detenido correctamente.\033[0m"
     exit 0
