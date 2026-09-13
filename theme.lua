@@ -18,7 +18,16 @@ local wal = load_wal()
 
 hl.config({
 	general = {
-		gaps_in = 4,
+        snap = {
+            respect_gaps = false,
+            border_overlap = false,
+            monitor_gap = 10,
+            window_gap = 10,
+            enabled = false,
+        },
+        hover_icon_on_border = true,
+        extend_border_grab_area = 15,
+		gaps_in = 3,
 		gaps_out = 10,
 		gaps_workspaces = 50,
 		border_size = 0,
@@ -32,7 +41,17 @@ hl.config({
 	},
 
 	decoration = {
-		rounding = 15,
+        shadow = {
+            scale = 1.00,
+            render_power = 3,
+            range = 4,
+            enabled = true,
+        },
+        dim_special = 0.20,
+        dim_strength = 0.50,
+        dim_inactive = false,
+        rounding_power = 2.00,
+		rounding = 20,
 		active_opacity = 1.00,
 		inactive_opacity = 1.00,
 		blur = {
@@ -42,11 +61,11 @@ hl.config({
 			ignore_opacity = true,
 			new_optimizations = true,
 			xray = false,
-			noise = 0.00000,
-			contrast = 1.002,
-			brightness = 0.998,
-			vibrancy = 0.501,
-			vibrancy_darkness = 0.4,
+			noise = 0.01170,
+			contrast = 0.892,
+			brightness = 0.817,
+			vibrancy = 0.170,
+			vibrancy_darkness = 0.0,
 			special = true,
 			popups = true,
 			popups_ignorealpha = 0.2,
@@ -60,11 +79,15 @@ hl.config({
 	},
 
 	dwindle = {
+            default_split_ratio = 1.00,
+            force_split = 0,
 		preserve_split = true,
 		smart_split = false,
 	},
 
 	master = {
+            mfact = 0.55,
+            orientation = "left",
 		new_status = "master",
 	},
 
