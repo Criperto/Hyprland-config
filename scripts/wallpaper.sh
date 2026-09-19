@@ -172,8 +172,31 @@ if [[ "$THEME_ONLY" -eq 0 ]]; then
         fi
     fi
 
+    # ── Generar y asociar máscara de recorte de fondo por monitor ───────────────
+    step 60 "Generando / verificando máscara de recorte de profundidad (rembg)"
+    REMBG_SCRIPT="$HOME/.config/quickshell/scripts/rembg/rembg_runner.py"
+    ABS_MASK_PATH=""
+    if [[ -f "$REMBG_SCRIPT" ]]; then
+        MASK_JSON=$(python3 "$REMBG_SCRIPT" --image "$ABS_WALL_PATH" --model birefnet-general --choke 1.5 2>/dev/null || echo "{}")
+        ABS_MASK_PATH=$(echo "$MASK_JSON" | jq -r '.mask_path // empty' 2>/dev/null || echo "")
+        if [[ -n "$ABS_MASK_PATH" && -f "$ABS_MASK_PATH" ]]; then
+            info "Máscara lista: $(basename "$ABS_MASK_PATH")"
+            if [[ -n "$TARGET_MON" ]]; then
+                echo "$ABS_MASK_PATH" > "$CACHE_DIR/current_mask_$TARGET_MON"
+            fi
+            if [[ ! -f "$CACHE_DIR/current_mask" || -z "$TARGET_MON" ]]; then
+                echo "$ABS_MASK_PATH" > "$CACHE_DIR/current_mask"
+            fi
+            if [[ -z "$TARGET_MON" && -n "$MON_LIST" ]]; then
+                for m in $MON_LIST; do
+                    [[ -n "$m" ]] && echo "$ABS_MASK_PATH" > "$CACHE_DIR/current_mask_$m"
+                done
+            fi
+        fi
+    fi
+
     # ── Update wallpaper.conf recents y monitor config ──────────────────────────
-    step 60 "Actualizando recientes y configuración en wallpaper.conf"
+    step 65 "Actualizando recientes y configuración en wallpaper.conf"
     WALL_CONF="$HOME/.config/quickshell/config/wallpaper.conf"
     if [[ -f "$WALL_CONF" ]]; then
         CURRENT_RECENTS=$(grep -E '^recents\s*=' "$WALL_CONF" | cut -d= -f2- | xargs)
@@ -190,13 +213,15 @@ if [[ "$THEME_ONLY" -eq 0 ]]; then
             NEW_RECENTS+=("$r")
         done
         NEW_RECENTS_STR=$(IFS='|'; echo "${NEW_RECENTS[*]}")
-        CONF_FILE="$WALL_CONF" NEW_VAL="$NEW_RECENTS_STR" T_MON="$TARGET_MON" T_ALL="$TARGET_ALL" W_PATH="$ABS_WALL_PATH" python3 -c '
+        CONF_FILE="$WALL_CONF" NEW_VAL="$NEW_RECENTS_STR" T_MON="$TARGET_MON" T_ALL="$TARGET_ALL" M_LIST="$MON_LIST" W_PATH="$ABS_WALL_PATH" M_PATH="$ABS_MASK_PATH" python3 -c '
 import os, sys, re
 conf = os.environ.get("CONF_FILE")
 val = os.environ.get("NEW_VAL")
 t_mon = os.environ.get("T_MON")
 t_all = os.environ.get("T_ALL") == "1"
+m_list = os.environ.get("M_LIST")
 w_path = os.environ.get("W_PATH")
+m_path = os.environ.get("M_PATH")
 if not conf or not os.path.exists(conf):
     sys.exit(0)
 try:
@@ -207,14 +232,29 @@ try:
     else:
         content = content.rstrip() + f"\n\nrecents = {val}\n"
     if t_mon:
-        key = f"monitor.{t_mon}.wallpaper"
-        pattern = rf"^{re.escape(key)}\s*=.*$"
-        if re.search(pattern, content, re.M):
-            content = re.sub(pattern, f"{key} = {w_path}", content, flags=re.M)
+        key_wp = f"monitor.{t_mon}.wallpaper"
+        pat_wp = rf"^{re.escape(key_wp)}\s*=.*$"
+        if re.search(pat_wp, content, re.M):
+            content = re.sub(pat_wp, f"{key_wp} = {w_path}", content, flags=re.M)
         else:
-            content = content.rstrip() + f"\n{key} = {w_path}\n"
+            content = content.rstrip() + f"\n{key_wp} = {w_path}\n"
+        if m_path:
+            key_mk = f"monitor.{t_mon}.mask"
+            pat_mk = rf"^{re.escape(key_mk)}\s*=.*$"
+            if re.search(pat_mk, content, re.M):
+                content = re.sub(pat_mk, f"{key_mk} = {m_path}", content, flags=re.M)
+            else:
+                content = content.rstrip() + f"\n{key_mk} = {m_path}\n"
     elif t_all:
         content = re.sub(r"^(monitor\.[^.]+\.wallpaper)\s*=.*$", rf"\1 = {w_path}", content, flags=re.M)
+        if m_path:
+            content = re.sub(r"^(monitor\.[^.]+\.mask)\s*=.*$", rf"\1 = {m_path}", content, flags=re.M)
+        if m_list:
+            for mon in m_list.split():
+                if not re.search(rf"^monitor\.{re.escape(mon)}\.wallpaper\s*=.*$", content, re.M):
+                    content = content.rstrip() + f"\nmonitor.{mon}.wallpaper = {w_path}\n"
+                if m_path and not re.search(rf"^monitor\.{re.escape(mon)}\.mask\s*=.*$", content, re.M):
+                    content = content.rstrip() + f"\nmonitor.{mon}.mask = {m_path}\n"
     with open(conf, "w", encoding="utf-8") as f:
         f.write(content)
 except Exception as e:
