@@ -177,7 +177,18 @@ if [[ "$THEME_ONLY" -eq 0 ]]; then
     REMBG_SCRIPT="$HOME/.config/quickshell/scripts/rembg/rembg_runner.py"
     ABS_MASK_PATH=""
     if [[ -f "$REMBG_SCRIPT" ]]; then
-        MASK_JSON=$(python3 "$REMBG_SCRIPT" --image "$ABS_WALL_PATH" --model birefnet-general --choke 1.5 2>/dev/null || echo "{}")
+        # Leer modelo y choke del preset activo de lockscreen (último seleccionado por el usuario)
+        ACTIVE_PRESET="$HOME/.config/quickshell/presets/lockscreens/active.json"
+        REMBG_MODEL="birefnet-general"
+        REMBG_CHOKE="1.5"
+        if [[ -f "$ACTIVE_PRESET" ]] && command -v jq >/dev/null 2>&1; then
+            _pm=$(jq -r '[.objects[] | select(.type == "wallpaper_mask") | .maskModelName // empty] | last // empty' "$ACTIVE_PRESET" 2>/dev/null || echo "")
+            _pc=$(jq -r '[.objects[] | select(.type == "wallpaper_mask") | .maskChoke // empty] | last // empty' "$ACTIVE_PRESET" 2>/dev/null || echo "")
+            [[ -n "$_pm" ]] && REMBG_MODEL="$_pm"
+            [[ -n "$_pc" ]] && REMBG_CHOKE="$_pc"
+        fi
+        info "Usando modelo rembg: $REMBG_MODEL, choke: $REMBG_CHOKE"
+        MASK_JSON=$(python3 "$REMBG_SCRIPT" --image "$ABS_WALL_PATH" --model "$REMBG_MODEL" --choke "$REMBG_CHOKE" 2>/dev/null || echo "{}")
         ABS_MASK_PATH=$(echo "$MASK_JSON" | jq -r '.mask_path // empty' 2>/dev/null || echo "")
         if [[ -n "$ABS_MASK_PATH" && -f "$ABS_MASK_PATH" ]]; then
             info "Máscara lista: $(basename "$ABS_MASK_PATH")"
