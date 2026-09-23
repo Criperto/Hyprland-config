@@ -188,7 +188,7 @@ if [[ "$THEME_ONLY" -eq 0 ]]; then
             [[ -n "$_pc" ]] && REMBG_CHOKE="$_pc"
         fi
         info "Usando modelo rembg: $REMBG_MODEL, choke: $REMBG_CHOKE"
-        MASK_JSON=$(python3 "$REMBG_SCRIPT" --image "$ABS_WALL_PATH" --model "$REMBG_MODEL" --choke "$REMBG_CHOKE" 2>/dev/null || echo "{}")
+        MASK_JSON=$(python3 "$REMBG_SCRIPT" --image "$ABS_WALL_PATH" --model "$REMBG_MODEL" --choke "$REMBG_CHOKE" 2>>"$CACHE_DIR/rembg.log" || echo "{}")
         ABS_MASK_PATH=$(echo "$MASK_JSON" | jq -r '.mask_path // empty' 2>/dev/null || echo "")
         if [[ -n "$ABS_MASK_PATH" && -f "$ABS_MASK_PATH" ]]; then
             info "Máscara lista: $(basename "$ABS_MASK_PATH")"
