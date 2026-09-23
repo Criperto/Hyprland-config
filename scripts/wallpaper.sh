@@ -177,16 +177,41 @@ if [[ "$THEME_ONLY" -eq 0 ]]; then
     REMBG_SCRIPT="$HOME/.config/quickshell/scripts/rembg/rembg_runner.py"
     ABS_MASK_PATH=""
     if [[ -f "$REMBG_SCRIPT" ]]; then
-        # Leer modelo y choke del preset activo de lockscreen (último seleccionado por el usuario)
-        ACTIVE_PRESET="$HOME/.config/quickshell/presets/lockscreens/active.json"
-        REMBG_MODEL="birefnet-general"
+        # 1. Determinar modelo preferido para este wallpaper específico
+        REMBG_MODEL=""
         REMBG_CHOKE="1.5"
+        ACTIVE_PRESET="$HOME/.config/quickshell/presets/lockscreens/active.json"
+        MASK_INDEX="$HOME/.cache/qs-wallpaper/masks/index.json"
+
+        # A) Buscar en index.json (wallpaperModels o caché previa)
+        if [[ -f "$MASK_INDEX" ]] && command -v jq >/dev/null 2>&1; then
+            _wm=$(jq -r --arg wp "$ABS_WALL_PATH" '(.wallpaperModels // {})[$wp] // empty' "$MASK_INDEX" 2>/dev/null || echo "")
+            if [[ -n "$_wm" ]]; then
+                REMBG_MODEL="$_wm"
+            else
+                _cm=$(jq -r --arg wp "$ABS_WALL_PATH" '(.cache // {}) | keys[] | select(startswith($wp + ":")) | split(":")[1]' "$MASK_INDEX" 2>/dev/null | head -n1 || echo "")
+                [[ -n "$_cm" ]] && REMBG_MODEL="$_cm"
+            fi
+        fi
+
+        # B) Auto-detección por palabras clave en ruta/nombre del wallpaper si aún no tiene modelo
+        if [[ -z "$REMBG_MODEL" ]]; then
+            _lower_path=$(echo "$ABS_WALL_PATH" | tr '[:upper:]' '[:lower:]')
+            if [[ "$_lower_path" =~ (anime|konachan|yande\.re|danbooru|pixiv|manga|draw|illustration) ]]; then
+                REMBG_MODEL="isnet-anime"
+            fi
+        fi
+
+        # C) Leer modelo y choke del preset activo de lockscreen como fallback
         if [[ -f "$ACTIVE_PRESET" ]] && command -v jq >/dev/null 2>&1; then
             _pm=$(jq -r '[.objects[] | select(.type == "wallpaper_mask") | .maskModelName // empty] | last // empty' "$ACTIVE_PRESET" 2>/dev/null || echo "")
             _pc=$(jq -r '[.objects[] | select(.type == "wallpaper_mask") | .maskChoke // empty] | last // empty' "$ACTIVE_PRESET" 2>/dev/null || echo "")
-            [[ -n "$_pm" ]] && REMBG_MODEL="$_pm"
+            [[ -z "$REMBG_MODEL" && -n "$_pm" ]] && REMBG_MODEL="$_pm"
             [[ -n "$_pc" ]] && REMBG_CHOKE="$_pc"
         fi
+
+        [[ -z "$REMBG_MODEL" ]] && REMBG_MODEL="birefnet-general"
+
         info "Usando modelo rembg: $REMBG_MODEL, choke: $REMBG_CHOKE"
         MASK_JSON=$(python3 "$REMBG_SCRIPT" --image "$ABS_WALL_PATH" --model "$REMBG_MODEL" --choke "$REMBG_CHOKE" 2>>"$CACHE_DIR/rembg.log" || echo "{}")
         ABS_MASK_PATH=$(echo "$MASK_JSON" | jq -r '.mask_path // empty' 2>/dev/null || echo "")
