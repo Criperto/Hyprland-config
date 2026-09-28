@@ -22,5 +22,5 @@ hl.bind("XF86Calculator", hl.dsp.exec_cmd("gnome-calculator"))
 hl.bind("XF86EXPLORER", hl.dsp.exec_cmd("nautilus ~/"))
 --Name: "config.shortcuts.mail"
 hl.bind("XF86Mail",       hl.dsp.exec_cmd("zen-browser \"mail.proton.me/u/0/inbox\""))
---Name: "config.shortcuts.tools"
-hl.bind("XF86Tools",      hl.dsp.exec_cmd("sone"))
+--Name: "config.shortcuts.tools" --CustomName: "Abrir monitor de sistema / herramientas."
+hl.bind("XF86TOOLS", hl.dsp.exec_cmd("spotify-launcher"))
