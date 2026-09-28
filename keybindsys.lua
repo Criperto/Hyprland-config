@@ -15,7 +15,7 @@ local sys_prog = {
 	wallpaper = "qs -p ~/.config/quickshell/wallpaper_selector/wallpaper-picker.qml",
 	emojiPicker = "qs -p ~/.config/quickshell/emoji_picker/emoji-picker.qml",
 	wlogout = "qs -p ~/.config/quickshell/wlogout/shell.qml",
-	anime = "env QT_FORCE_HTTP1_1=1 qs -p ~/.config/quickshell/anime/shell.qml",
+	wallpaperSearcher = "env QT_FORCE_HTTP1_1=1 qs -p ~/.config/quickshell/wallpaper_searcher/shell.qml",
 	screenshot = "~/.config/hypr/scripts/screenshot.sh",
 	screenshotcut = "~/.config/hypr/scripts/slurp-custom.sh",
 	screenrecord = "~/.config/hypr/scripts/record-toggle.sh",
@@ -63,8 +63,8 @@ hl.bind(mainMod .. " + CTRL + ALT + R", hl.dsp.exec_cmd(sys_prog.qsreload))
 hl.bind(mainMod .. " + SHIFT + RETURN", hl.dsp.exec_cmd(sys_prog.quickTerminal))
 --Name: "config.shortcuts.wlogout"
 hl.bind(mainMod .. " + Escape", hl.dsp.exec_cmd(sys_prog.wlogout))
---Name: "config.shortcuts.anime"
-hl.bind(mainMod .. " + A", hl.dsp.exec_cmd(sys_prog.anime))
+--Name: "config.shortcuts.wallpaper_searcher"
+hl.bind(mainMod .. " + A", hl.dsp.exec_cmd(sys_prog.wallpaperSearcher))
 
 -- Lanzador del Visor de Atajos (WIN + /)
 --Name: "config.shortcuts.viewer"
