@@ -147,9 +147,9 @@ end
 
 -- Scroll de workspaces con el mouse
 --Name: "config.shortcuts.workspace_prev"
-hl.bind(mainMod .. " + mouse_down", hl.dsp.focus({ workspace = "e-1" }))
+--hl.bind(mainMod .. " + mouse_down", hl.dsp.focus({ workspace = "e-1" }))
 --Name: "config.shortcuts.workspace_next"
-hl.bind(mainMod .. " + mouse_up", hl.dsp.focus({ workspace = "e+1" }))
+--hl.bind(mainMod .. " + mouse_up", hl.dsp.focus({ workspace = "e+1" }))
 
 -- =============================================================================
 -- CONTROLES MULTIMEDIA & AUDIO
@@ -202,9 +202,15 @@ hl.exec_cmd("hyprctl keyword bindrn ', Alt_R, exec, qs ipc call tabcycle release
 -- Quickshell detecta el cambio vía FileView+inotify (cero subprocesos).
 hl.bind("Super_L", hl.dsp.exec_cmd("echo 1 > /dev/shm/qs_super_state"), { non_consuming = true })
 hl.bind("Super_L", hl.dsp.exec_cmd("echo 0 > /dev/shm/qs_super_state"), { release = true, non_consuming = true })
-hl.bind("SUPER + Super_L", hl.dsp.exec_cmd("echo 0 > /dev/shm/qs_super_state"), { release = true, non_consuming = true })
+hl.bind(
+	"SUPER + Super_L",
+	hl.dsp.exec_cmd("echo 0 > /dev/shm/qs_super_state"),
+	{ release = true, non_consuming = true }
+)
 hl.bind("Super_R", hl.dsp.exec_cmd("echo 1 > /dev/shm/qs_super_state"), { non_consuming = true })
 hl.bind("Super_R", hl.dsp.exec_cmd("echo 0 > /dev/shm/qs_super_state"), { release = true, non_consuming = true })
-hl.bind("SUPER + Super_R", hl.dsp.exec_cmd("echo 0 > /dev/shm/qs_super_state"), { release = true, non_consuming = true })
-
-
+hl.bind(
+	"SUPER + Super_R",
+	hl.dsp.exec_cmd("echo 0 > /dev/shm/qs_super_state"),
+	{ release = true, non_consuming = true }
+)
