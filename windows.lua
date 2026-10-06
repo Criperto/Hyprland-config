@@ -101,9 +101,13 @@ hl.window_rule({
 })
 
 hl.window_rule({
-	name = "qs_windows",
-	match = { class = "org.quickshell|quickshell" },
-	--float = true,
+	name = "qs_floating_windows",
+	match = {
+		class = "org.quickshell|quickshell",
+		title = "^(qs-config|qs-emoji-picker|qs-shortcuts-viewer|qs-wallpaper-searcher)$",
+	},
+	float = true,
+	center = true,
 })
 
 --- Layer rules (orden de z-index para Quickshell)
