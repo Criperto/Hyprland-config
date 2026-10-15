@@ -24,7 +24,7 @@ hl.env("WLR_DRM_NO_MODIFIERS", "1")
 hl.env("XDG_CURRENT_DESKTOP", "Hyprland")
 hl.env("XDG_SESSION_TYPE",    "wayland")
 hl.env("XDG_SESSION_DESKTOP", "Hyprland")
-hl.env("XDG_MENU_PREFIX",     "plasma-")
+hl.env("XDG_MENU_PREFIX",     "arch-")
 
 hl.env("SUDO_ASKPASS", os.getenv("HOME") .. "/.config/quickshell/modules/polkit/asksudo")
 hl.env("QML_IMPORT_PATH", os.getenv("HOME") .. "/.config")
