@@ -81,10 +81,11 @@ hl.window_rule({
 })
 
 hl.window_rule({
-	name = "xdg-portal-kde",
-	match = { class = "org.freedesktop.impl.portal.desktop.kde" },
+	name = "termfilechooser",
+	match = { class = "termfilechooser" },
 	float = true,
 	center = true,
+	size = "1000 650",
 	border_size = 0,
 })
 
