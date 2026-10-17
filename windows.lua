@@ -85,9 +85,7 @@ hl.window_rule({
 	match = { class = "org.freedesktop.impl.portal.desktop.kde" },
 	float = true,
 	center = true,
-	no_blur = true,
 	border_size = 0,
-	no_shadow = true,
 })
 
 hl.window_rule({

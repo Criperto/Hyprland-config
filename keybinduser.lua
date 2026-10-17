@@ -11,7 +11,7 @@ hl.bind(mainMod .. " + RETURN", hl.dsp.exec_cmd("kitty -e fish"))
 --Name: "config.shortcuts.filemanager" --CustomName: "Abrir explorador de archivos principal."
 hl.bind(mainMod .. " + E", hl.dsp.exec_cmd("dolphin"))
 --Name: "config.shortcuts.browser" --CustomName: "Abrir navegador web."
-hl.bind(mainMod .. " + Z", hl.dsp.exec_cmd("flatpak run app.zen_browser.zen"))
+hl.bind(mainMod .. " + Z", hl.dsp.exec_cmd("helium-browser"))
 --Name: "config.shortcuts.taskmanager" --CustomName: "administrador de tareas"
 hl.bind("CTRL + SHIFT + Escape", hl.dsp.exec_cmd("kitty --title btm btm"))
 
