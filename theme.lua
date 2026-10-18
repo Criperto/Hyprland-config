@@ -185,7 +185,8 @@ if hl.plugin.hyprglass then
 		layers = {
 			enabled = true, -- barra, dock, notificaciones, launcher...
 			preset = "pomme",
-			mask_threshold = 0.02, -- alpha mínimo para que una capa reciba vidrio
+			mask_threshold = 0.45, -- alpha mínimo para que una capa reciba vidrio (ignora sombras)
+			mask_feather = 0.05, -- suavizado de transición en bordes antialiasing
 		},
 	})
 
