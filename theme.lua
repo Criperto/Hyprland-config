@@ -159,6 +159,29 @@ if hl.plugin.hyprglass then
 		default_preset = "pomme",
 		blur_iterations = 3, -- bajalo a 2 si tu GPU sufre
 
+		-- Calibración afinada para igualar el shader LiquidGlass (rim light, bisel y tinte oscuro)
+		dark = {
+			-- Brillo rim y bisel especular
+			bevel_strength = 0.85, -- borde nítido iluminado
+			bevel_size = 2.0, -- grosor del bisel en píxeles
+			bevel_angle = 325.0, -- luz direccional desde arriba a la izquierda
+			bevel_shadow = 0.20, -- sombra suave en el borde opuesto
+			fresnel_strength = 0.45, -- resplandor rim perimetral suave
+			fresnel_tint = 0.00, -- blanco cristalino sin teñir
+			specular_strength = 0.35, -- destello especular superior
+			specular_angle = 325.0,
+
+			-- Tinte y colorimetría
+			tint_color = 0x1f000000, -- negro al 12% de opacidad (equivalente a #000000 tintAmount 0.12)
+			saturation = 1.25, -- saturación realzada para colores vivos
+			contrast = 1.05, -- profundidad de contraste sutil
+
+			-- Refracción física
+			refraction_strength = 0.40, -- distorsión refractiva elegante
+			edge_thickness = 0.035, -- profundidad del borde hacia el centro
+			chromatic_aberration = 0.06, -- dispersión cromática RGB idéntica al shader
+		},
+
 		layers = {
 			enabled = true, -- barra, dock, notificaciones, launcher...
 			preset = "pomme",
