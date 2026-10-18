@@ -18,15 +18,15 @@ local wal = load_wal()
 
 hl.config({
 	general = {
-        snap = {
-            respect_gaps = false,
-            border_overlap = false,
-            monitor_gap = 10,
-            window_gap = 10,
-            enabled = false,
-        },
-        hover_icon_on_border = true,
-        extend_border_grab_area = 15,
+		snap = {
+			respect_gaps = false,
+			border_overlap = false,
+			monitor_gap = 10,
+			window_gap = 10,
+			enabled = false,
+		},
+		hover_icon_on_border = true,
+		extend_border_grab_area = 15,
 		gaps_in = 3,
 		gaps_out = 10,
 		gaps_workspaces = 50,
@@ -41,21 +41,21 @@ hl.config({
 	},
 
 	decoration = {
-        shadow = {
-            scale = 1.00,
-            render_power = 3,
-            range = 4,
-            enabled = true,
-        },
-        dim_special = 0.20,
-        dim_strength = 0.50,
-        dim_inactive = false,
-        rounding_power = 2.00,
+		shadow = {
+			scale = 1.00,
+			render_power = 3,
+			range = 4,
+			enabled = true,
+		},
+		dim_special = 0.20,
+		dim_strength = 0.50,
+		dim_inactive = false,
+		rounding_power = 2.00,
 		rounding = 20,
 		active_opacity = 1.00,
 		inactive_opacity = 1.00,
 		blur = {
-			enabled = true,
+			enabled = false,
 			size = 6,
 			passes = 3,
 			ignore_opacity = true,
@@ -79,15 +79,15 @@ hl.config({
 	},
 
 	dwindle = {
-            default_split_ratio = 1.00,
-            force_split = 0,
+		default_split_ratio = 1.00,
+		force_split = 0,
 		preserve_split = true,
 		smart_split = false,
 	},
 
 	master = {
-            mfact = 0.55,
-            orientation = "left",
+		mfact = 0.55,
+		orientation = "left",
 		new_status = "master",
 	},
 
@@ -149,3 +149,24 @@ hl.animation({
 -- Animations — Misc
 hl.animation({ leaf = "global", enabled = true, speed = 10, bezier = "default" })
 hl.animation({ leaf = "zoomFactor", enabled = true, speed = 7, bezier = "quick" })
+
+if hl.plugin.hyprglass then
+	local hg = hl.plugin.hyprglass
+
+	hg.config({
+		enabled = true, -- ventanas con vidrio
+		default_theme = "dark", -- "light" para tema claro
+		default_preset = "pomme",
+		blur_iterations = 3, -- bajalo a 2 si tu GPU sufre
+
+		layers = {
+			enabled = true, -- barra, dock, notificaciones, launcher...
+			preset = "pomme",
+			mask_threshold = 0.02, -- alpha mínimo para que una capa reciba vidrio
+		},
+	})
+
+	-- Ventanas donde el vidrio molesta o no sirve
+	hl.window_rule({ match = { fullscreen = true }, tag = "+hyprglass_disabled" })
+	hl.window_rule({ match = { class = "mpv" }, tag = "+hyprglass_disabled" })
+end
