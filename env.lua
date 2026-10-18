@@ -13,6 +13,7 @@ hl.env("QT_STYLE_OVERRIDE",              "Kvantum")
 hl.env("QT_QPA_PLATFORMTHEME",           "qt6ct")
 hl.env("QT_WAYLAND_DISABLE_WINDOWDECORATION", "1")
 hl.env("QT_QPA_PLATFORM",               "wayland")
+hl.env("QSG_RHI_BACKEND",               "vulkan")
 
 --variables de entorno
 hl.env("CLUTTER_BACKEND", "wayland")
