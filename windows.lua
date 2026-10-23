@@ -103,7 +103,7 @@ hl.window_rule({
 	name = "qs_floating_windows",
 	match = {
 		class = "org.quickshell|quickshell",
-		title = "^(qs-config|qs-emoji-picker|qs-shortcuts-viewer|qs-wallpaper-searcher|qs-notes)$",
+		title = "^(qs-config|qs-shortcuts-viewer|qs-wallpaper-searcher|qs-notes)$",
 	},
 	float = true,
 	center = true,
@@ -118,7 +118,6 @@ hl.layer_rule({ name = "dock-menu", match = { namespace = "qs-dock-menu" }, orde
 hl.layer_rule({ name = "dock-preview", match = { namespace = "qs-dock-preview" }, order = 11 })
 hl.layer_rule({ name = "dock-edge", match = { namespace = "qs-dock-edge" }, order = 10 })
 hl.layer_rule({ name = "bluetooth-shell", match = { namespace = "qs-bluetooth" }, order = 9 })
-hl.layer_rule({ name = "emoji_picker", match = { namespace = "qs-emoji-picker" }, order = 8 })
 hl.layer_rule({ name = "mixer", match = { namespace = "qs-mixer" }, order = 7 })
 hl.layer_rule({ name = "customlauncher", match = { namespace = "qs-custom-launcher" }, order = 6 })
 hl.layer_rule({ name = "clipboard", match = { namespace = "qs-clipboard-launcher" }, order = 5 })
@@ -143,6 +142,8 @@ hl.layer_rule({
 	blur = true,
 	ignore_alpha = 0.1,
 })
+
+-- hl.window_rule({ match = { class = ".*" }, float = true })
 
 -- 1. Forzar que la ventana principal de la biblioteca se quede en mosaico (tile)
 hl.window_rule({

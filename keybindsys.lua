@@ -13,7 +13,7 @@ local sys_prog = {
 	configApp = "qs ipc call configApp toggle",
 	gameoverlay = "qs ipc call gameOverlay toggle",
 	wallpaper = "qs -p ~/.config/quickshell/wallpaper_selector/wallpaper-picker.qml",
-	emojiPicker = "qs -p ~/.config/quickshell/emoji_picker/emoji-picker.qml",
+	emojiPicker = "qs ipc call panel emoji",
 	wlogout = "qs -p ~/.config/quickshell/wlogout/shell.qml",
 	wallpaperSearcher = "env QT_FORCE_HTTP1_1=1 qs -p ~/.config/quickshell/wallpaper_searcher/shell.qml",
 	screenshot = "~/.config/hypr/scripts/screenshot.sh",
