@@ -336,7 +336,7 @@ if conf and os.path.exists(conf) and m_path:
             if [[ -z "$r" || "$r" == "$ABS_WALL_PATH" ]]; then
                 continue
             fi
-            if [[ "${#NEW_RECENTS[@]}" -ge 10 ]]; then
+            if [[ "${#NEW_RECENTS[@]}" -ge 15 ]]; then
                 break
             fi
             NEW_RECENTS+=("$r")
