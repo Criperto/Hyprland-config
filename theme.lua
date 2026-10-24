@@ -35,7 +35,7 @@ hl.config({
 			active_border = { colors = { wal.color1, wal.color2 }, angle = 90 },
 			inactive_border = wal.background,
 		},
-		resize_on_border = false,
+		resize_on_border = true,
 		allow_tearing = true,
 		layout = "dwindle",
 	},

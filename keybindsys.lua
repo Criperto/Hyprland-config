@@ -12,7 +12,7 @@ local sys_prog = {
 	mixer = "qs ipc call mixer open",
 	configApp = "qs ipc call configApp toggle",
 	gameoverlay = "qs ipc call gameOverlay toggle",
-	wallpaper = "qs -p ~/.config/quickshell/wallpaper_selector/wallpaper-picker.qml",
+	wallpaper = "qs ipc call wallpaper toggle",
 	emojiPicker = "qs ipc call panel emoji",
 	wlogout = "qs -p ~/.config/quickshell/wlogout/shell.qml",
 	wallpaperSearcher = "env QT_FORCE_HTTP1_1=1 qs -p ~/.config/quickshell/wallpaper_searcher/shell.qml",
