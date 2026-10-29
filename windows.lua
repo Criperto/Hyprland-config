@@ -119,9 +119,9 @@ hl.layer_rule({ name = "dock-preview", match = { namespace = "qs-dock-preview" }
 hl.layer_rule({ name = "dock-edge", match = { namespace = "qs-dock-edge" }, order = 10 })
 hl.layer_rule({ name = "bluetooth-shell", match = { namespace = "qs-bluetooth" }, order = 9 })
 hl.layer_rule({ name = "mixer", match = { namespace = "qs-mixer" }, order = 7 })
-hl.layer_rule({ name = "customlauncher", match = { namespace = "qs-custom-launcher" }, order = 6 })
-hl.layer_rule({ name = "clipboard", match = { namespace = "qs-clipboard-launcher" }, order = 5 })
-hl.layer_rule({ name = "applancher", match = { namespace = "qs-app-launcher" }, order = 4 })
+hl.layer_rule({ name = "customlauncher", match = { namespace = "(qs|qsf)-custom-launcher" }, order = 6 })
+hl.layer_rule({ name = "clipboard", match = { namespace = "(qs|qsf)-clipboard-launcher" }, order = 5 })
+hl.layer_rule({ name = "applancher", match = { namespace = "(qs|qsf)-app-launcher" }, order = 4 })
 hl.layer_rule({ name = "osd_notifications", match = { namespace = "notif_osd" }, order = 3 })
 hl.layer_rule({ name = "polkit", match = { namespace = "qs-polkit" }, order = 2 })
 hl.layer_rule({ name = "sudoask", match = { namespace = "qs-asksudo" }, order = 1 })
@@ -137,7 +137,7 @@ hl.layer_rule({
 hl.layer_rule({
 	name = "qs_force_blur",
 	match = {
-		namespace = "(qsf-.*|qs-dock|qsf-app-launcher|qsf-custom-launcher|qs-dock-preview|qs-dock-menu|status_bar|.*_applet|notif_osd)",
+		namespace = "(qsf-.*|qs-dock|qs-app-launcher|qs-custom-launcher|qs-clipboard-launcher|qsf-app-launcher|qsf-custom-launcher|qs-dock-preview|qs-dock-menu|status_bar|.*_applet|notif_osd)",
 	},
 	blur = true,
 	ignore_alpha = 0.1,
