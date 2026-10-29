@@ -1,9 +1,27 @@
 hl.config({
-	ecosystem = { no_update_news = true },
-	xwayland = { force_zero_scaling = true },
+	ecosystem = {
+		no_update_news = true,
+		enforce_permissions = false,
+		no_donation_nag = true,},
+	xwayland = {
+		use_nearest_neighbor = true,
+		force_zero_scaling = true,
+		enabled = true,},
 	misc = {
+		disable_splash_rendering = true,
+		animate_mouse_windowdragging = false,
+		animate_manual_resizes = false,
+		focus_on_activate = false,
+		session_lock_xray = false,
+		mouse_move_focuses_monitor = true,
+		close_special_on_empty = true,
+		middle_click_paste = true,
+		anr_missed_pings = 3,
 		enable_anr_dialog = false,
 		enable_swallow = true,
+	},
+	render = {
+		use_shader_blur_blend = true,
 	},
 })
 

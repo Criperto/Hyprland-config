@@ -18,6 +18,7 @@ local wal = load_wal()
 
 hl.config({
 	general = {
+		no_focus_fallback = false,
 		snap = {
 			respect_gaps = false,
 			border_overlap = false,
@@ -25,7 +26,7 @@ hl.config({
 			window_gap = 10,
 			enabled = false,
 		},
-		hover_icon_on_border = true,
+		hover_icon_on_border = false,
 		extend_border_grab_area = 15,
 		gaps_in = 3,
 		gaps_out = 10,
@@ -41,30 +42,92 @@ hl.config({
 	},
 
 	decoration = {
+		border_part_of_window = true,
+		dim_modal = true,
 		shadow = {
+			sharp = false,
 			scale = 1.00,
 			render_power = 3,
-			range = 4,
-			enabled = true,
+			range = 26,
+			enabled = false,
 		},
 		dim_special = 0.20,
 		dim_strength = 0.50,
 		dim_inactive = false,
+		glow = {
+			enabled = true,
+			range = 8,
+			render_power = 3,
+			color = "rgba(ffffff40)",
+			color_inactive = "rgba(ffffff18)",
+		},
 		rounding_power = 2.00,
 		rounding = 20,
 		active_opacity = 1.00,
 		inactive_opacity = 1.00,
 		blur = {
-			enabled = false,
-			size = 6,
+			drops = {
+				speed = 3.0,
+			},
+			heat_shimmer = {
+				speed = 1.0,
+			},
+			ripple = {
+				duration = 0.45,
+				width = 32,
+				radius = 400,
+				strength = 30.0,
+			},
+			water = {
+				duration = 12.0,
+				damping = 0.95,
+				speed = 0.76,
+				radius = 20,
+				strength = 32.0,
+			},
+			fluid_jar = {
+				distortion = 8.0,
+				turbulence = 1.2,
+				precision = 2.0,
+				mass = 1.4,
+				fill_amount = 0.50,
+				speed = 3.7,
+				color = "rgba(3399ffcc)",
+			},
+			haze = {
+				iridescence = 0.14,
+				intensity = 0.12,
+			},
+			aurora = {
+				color2 = "rgba(4dffff7a)",
+				color1 = "rgba(f0a0ff29)",
+				intensity = 0.35,
+				speed = 1.0,
+			},
+			acrylic = {
+				tint = "rgba(0000001f)",
+				aberration = 0.045,
+				clarity = 0.82,
+				bulb = 52,
+				refraction = 22.0,
+			},
+			glass = {
+				roughness = 0.23,
+				refraction = 3.7,
+				size = 44,
+			},
+			variant = "acrylic",
+			proportional = true,
+			enabled = true,
+			size = 8,
 			passes = 3,
 			ignore_opacity = true,
 			new_optimizations = true,
 			xray = false,
-			noise = 0.01157,
-			contrast = 0.947,
-			brightness = 0.899,
-			vibrancy = 0.296,
+			noise = 0.012,
+			contrast = 1.05,
+			brightness = 1.02,
+			vibrancy = 0.35,
 			vibrancy_darkness = 0.1,
 			special = true,
 			popups = true,
@@ -75,10 +138,13 @@ hl.config({
 	},
 
 	animations = {
+		workspace_wraparound = false,
 		enabled = true,
 	},
 
 	dwindle = {
+		precise_mouse_move = false,
+		smart_resizing = true,
 		default_split_ratio = 1.00,
 		force_split = 0,
 		preserve_split = true,
@@ -86,6 +152,9 @@ hl.config({
 	},
 
 	master = {
+		drop_at_cursor = true,
+		smart_resizing = true,
+		new_on_top = false,
 		mfact = 0.55,
 		orientation = "left",
 		new_status = "master",
