@@ -1,9 +1,9 @@
--- Razer buttons movidos a keybind.lua junto al resto de binds hardware
+-- =============================================================================
+-- DISPOSITIVOS Y PERIFÉRICOS BASE
+-- =============================================================================
+-- Las configuraciones específicas de cada máquina (dispositivos Bluetooth
+-- personales, ratones con botones propietarios, scripts locales, etc.)
+-- deben definirse en 'devices.local.lua' (ignorado por Git).
 
-hl.on("hyprland.start", function()
-    hl.exec_cmd("bluetoothctl connect XX:XX:XX:XX:XX:XX")
-    hl.exec_cmd("python3 ~/.local/bin/razer-daemon.py")
-end)
-
-hl.bind("F23", hl.dsp.exec_cmd("python3 ~/.local/bin/razer-dpi-cycle.py"))
-hl.bind("F24", hl.dsp.exec_cmd("python3 ~/.local/bin/razer-scroll-toggle.py"))
+-- Cargar configuración local del equipo si existe
+pcall(require, "devices.local")
