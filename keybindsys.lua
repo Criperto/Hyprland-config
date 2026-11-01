@@ -14,7 +14,7 @@ local sys_prog = {
 	gameoverlay = "qs ipc call gameOverlay toggle",
 	wallpaper = "qs ipc call wallpaper toggle",
 	emojiPicker = "qs ipc call panel emoji",
-	wlogout = "qs -p ~/.config/quickshell/wlogout/shell.qml",
+	wlogout = "qs -p ~/.config/quickshell/modules/wlogout/shell.qml",
 	wallpaperSearcher = "env QT_FORCE_HTTP1_1=1 qs -p ~/.config/quickshell/wallpaper_searcher/shell.qml",
 	screenshot = "~/.config/hypr/scripts/screenshot.sh",
 	screenshotcut = "~/.config/hypr/scripts/slurp-custom.sh",
