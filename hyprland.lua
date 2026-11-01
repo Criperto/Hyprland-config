@@ -9,5 +9,6 @@ require("keybinduser")
 require("keybindsys")
 require("windows")
 require("devices")
+pcall(require, "user_settings")
 require("gamemode")
 

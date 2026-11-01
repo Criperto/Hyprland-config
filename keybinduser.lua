@@ -20,7 +20,12 @@ hl.bind("CTRL + SHIFT + Escape", hl.dsp.exec_cmd("kitty --title btm btm"))
 hl.bind("XF86Calculator", hl.dsp.exec_cmd("gnome-calculator"))
 --Name: "config.shortcuts.explorer" --CustomName: "Abrir explorador de archivos en carpeta personal."
 hl.bind("XF86EXPLORER", hl.dsp.exec_cmd("thunar ~/"))
---Name: "config.shortcuts.mail"
-hl.bind("XF86Mail",       hl.dsp.exec_cmd("zen-browser \"mail.proton.me/u/0/inbox\""))
---Name: "config.shortcuts.tools" --CustomName: "Abrir monitor de sistema / herramientas."
-hl.bind("XF86TOOLS", hl.dsp.exec_cmd("spotify-launcher"))
+
+--Name: "config.shortcuts.notas" --CustomName: "Notas"
+hl.bind(mainMod .. " + N", hl.dsp.exec_cmd("qs-notes"))
+
+-- =============================================================================
+-- 2. ATAJOS LOCALES / PERSONALES
+-- =============================================================================
+-- Carga atajos específicos del usuario (cuentas privadas, servicios propios, etc.)
+pcall(require, "keybinduser.local")
