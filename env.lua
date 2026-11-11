@@ -30,7 +30,6 @@ hl.env("GTK_USE_PORTAL",      "1")
 
 hl.env("SUDO_ASKPASS", os.getenv("HOME") .. "/.config/quickshell/CripertoShell/modules/polkit/asksudo")
 hl.env("QML_IMPORT_PATH", os.getenv("HOME") .. "/.config/quickshell:" .. os.getenv("HOME") .. "/.config")
-hl.env("QS_CONFIG_NAME", "CripertoShell")
 -- hl.env("QSG_NO_VSYNC", "1")
 
 -- hl.env() no expande variables, por eso PATH es el valor completo explícito

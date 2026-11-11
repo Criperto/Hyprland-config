@@ -3,7 +3,7 @@
 # Si hay grabación activa (PID vivo en "${XDG_RUNTIME_DIR:-/dev/shm}/rec-pid") → SIGTERM.
 # Si no → arranca record-screen.sh con los args recibidos.
 
-export QS_CONFIG_NAME="${QS_CONFIG_NAME:-CripertoShell}"
+unset QS_CONFIG_NAME
 export QML_IMPORT_PATH="${HOME}/.config/quickshell:${HOME}/.config${QML_IMPORT_PATH:+:$QML_IMPORT_PATH}"
 
 PID_FILE="${XDG_RUNTIME_DIR:-/dev/shm}/rec-pid"
