@@ -50,7 +50,7 @@ mkdir -p "$CACHE_DIR"
 
 read_config_val() {
     local key="$1"
-    local file="$HOME/.config/quickshell/config/recording.conf"
+    local file="${XDG_CONFIG_HOME:-$HOME/.config}/cripertoshell/recording.conf"
     if [ -f "$file" ]; then
         grep -E "^\s*${key}\s*=" "$file" | cut -d'=' -f2- | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//'
     fi
@@ -59,7 +59,7 @@ read_config_val() {
 write_config_val() {
     local key="$1"
     local val="$2"
-    local file="$HOME/.config/quickshell/config/recording.conf"
+    local file="${XDG_CONFIG_HOME:-$HOME/.config}/cripertoshell/recording.conf"
     mkdir -p "$(dirname "$file")"
     if [ ! -f "$file" ]; then
         touch "$file"
@@ -980,7 +980,7 @@ cleanup() {
         fi
 
         if [ "$notify_pref" = "true" ] && command -v notify-send &>/dev/null; then
-            source "$HOME/.config/quickshell/scripts/i18n.sh" 2>/dev/null
+            source "$HOME/.config/quickshell/CripertoShell/scripts/i18n.sh" 2>/dev/null
             local app_name; app_name=$(qs_t "applets.recording.app_name")
             local title; title=$(qs_t "applets.recording.saved_title")
             local body; body=$(qs_t "applets.recording.saved_body")
@@ -988,7 +988,7 @@ cleanup() {
 
             get_tinted_icon() {
                 local icon_name="$1"
-                local base_svg="$HOME/.config/quickshell/icons/$icon_name"
+                local base_svg="$HOME/.config/quickshell/CripertoShell/icons/$icon_name"
                 local runtime_dir="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
                 local color
                 color=$(jq -r '.colors.color1' "$HOME/.cache/wal/colors.json" 2>/dev/null)

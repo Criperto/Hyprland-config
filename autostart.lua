@@ -1,7 +1,7 @@
 hl.on("hyprland.start", function()
 	--   hl.exec_cmd("hyprpm reload -n")
 	hl.exec_cmd("bash ~/.config/hypr/scripts/check_gamma.sh")
-	hl.exec_cmd("quickshell -d")
+	hl.exec_cmd("quickshell -c CripertoShell -d")
 	hl.exec_cmd("pkill -x hypridle; hypridle")
 	hl.exec_cmd("gnome-keyring-daemon --start --components=secrets")
 	hl.exec_cmd("hyprsunset")

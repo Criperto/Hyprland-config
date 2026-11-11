@@ -21,7 +21,7 @@ fi
 GEOMETRY=""
 if [ "$1" = "--region" ]; then
     # Obtener la selección mediante qs-slurp
-    SELECTION=$(~/.config/quickshell/scripts/qs-slurp)
+    SELECTION=$(~/.config/quickshell/CripertoShell/scripts/qs-slurp)
 
     if [ -z "$SELECTION" ]; then
         exit 0
@@ -34,7 +34,7 @@ fi
 # Si se llama sin argumentos (o solo con --region que ya quitamos), cargar la config guardada de quickshell
 args=("$@")
 if [ ${#args[@]} -eq 0 ]; then
-    CONFIG_FILE="$HOME/.config/quickshell/config/recording.conf"
+    CONFIG_FILE="${XDG_CONFIG_HOME:-$HOME/.config}/cripertoshell/recording.conf"
     if [ -f "$CONFIG_FILE" ]; then
         highQuality=$(grep -E '^\s*highQuality\s*=' "$CONFIG_FILE" | cut -d'=' -f2 | tr -d '[:space:]')
         noAudio=$(grep -E '^\s*noAudio\s*=' "$CONFIG_FILE" | cut -d'=' -f2 | tr -d '[:space:]')

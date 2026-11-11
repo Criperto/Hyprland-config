@@ -1,5 +1,5 @@
 #!/bin/bash
-source ~/.config/quickshell/scripts/i18n.sh 2>/dev/null
+source ~/.config/quickshell/CripertoShell/scripts/i18n.sh 2>/dev/null
 
 SCREENSHOT_DIR="$HOME/Imágenes/Capturas de pantalla"
 mkdir -p "$SCREENSHOT_DIR"
@@ -18,7 +18,7 @@ MON_COUNT=$(echo "$MONITORS" | wc -w)
 # Función para obtener o cachear el ícono teñido con color1 de Pywal
 get_tinted_icon() {
     local icon_name="$1"
-    local base_svg="$HOME/.config/quickshell/icons/$icon_name"
+    local base_svg="$HOME/.config/quickshell/CripertoShell/icons/$icon_name"
     local runtime_dir="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
     local color
     color=$(jq -r '.colors.color1' "$HOME/.cache/wal/colors.json" 2>/dev/null)
