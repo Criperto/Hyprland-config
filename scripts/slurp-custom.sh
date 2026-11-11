@@ -1,5 +1,5 @@
 #!/bin/bash
-source ~/.config/quickshell/scripts/i18n.sh 2>/dev/null
+source ~/.config/quickshell/CripertoShell/scripts/i18n.sh 2>/dev/null
 
 FILE="$HOME/Imágenes/Capturas de pantalla/$(date +'%d-%m-%Y_%H:%M:%S').png"
 RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
@@ -22,7 +22,7 @@ done
 wait
 
 # Ejecutar el selector QML de Quickshell (retorna monitor y coordenadas stdout)
-SELECTION=$(~/.config/quickshell/scripts/qs-slurp)
+SELECTION=$(~/.config/quickshell/CripertoShell/scripts/qs-slurp)
 
 # Si se cancela la selección, salir
 [ -z "$SELECTION" ] && exit 0
@@ -86,7 +86,7 @@ fi
 # Función para obtener o cachear el ícono teñido con color1 de Pywal
 get_tinted_icon() {
     local icon_name="$1"
-    local base_svg="$HOME/.config/quickshell/icons/$icon_name"
+    local base_svg="$HOME/.config/quickshell/CripertoShell/icons/$icon_name"
     local runtime_dir="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
     local color
     color=$(jq -r '.colors.color1' "$HOME/.cache/wal/colors.json" 2>/dev/null)

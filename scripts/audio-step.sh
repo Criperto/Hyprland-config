@@ -1,6 +1,6 @@
 #!/bin/sh
 # audio-step.sh — ajusta volumen del sink default usando scrollStep de audio.conf
-CONF="$HOME/.config/quickshell/config/audio.conf"
+CONF="${XDG_CONFIG_HOME:-$HOME/.config}/cripertoshell/audio.conf"
 STEP=$(grep -E '^scrollStep' "$CONF" 2>/dev/null | head -1 | sed 's/.*=//; s/[^0-9]//g')
 [ -z "$STEP" ] && STEP=5
 UNMUTE=$(grep -E '^unmuteOnVolumeChange' "$CONF" 2>/dev/null | head -1 | sed 's/.*=//; s/ //g')
