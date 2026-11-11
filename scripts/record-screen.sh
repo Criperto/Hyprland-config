@@ -48,6 +48,9 @@ STATUS_FILE="$CACHE_DIR/rec-status"
 PID_FILE="$CACHE_DIR/rec-pid"
 mkdir -p "$CACHE_DIR"
 
+export QS_CONFIG_NAME="${QS_CONFIG_NAME:-CripertoShell}"
+export QML_IMPORT_PATH="${HOME}/.config/quickshell:${HOME}/.config${QML_IMPORT_PATH:+:$QML_IMPORT_PATH}"
+
 read_config_val() {
     local key="$1"
     local file="${XDG_CONFIG_HOME:-$HOME/.config}/cripertoshell/recording.conf"

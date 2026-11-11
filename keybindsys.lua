@@ -5,17 +5,17 @@ local mainMod = "SUPER"
 -- =============================================================================
 local sys_prog = {
 	qsreload = "qs-reload",
-	overview = "qs ipc call overview toggle",
-	menu = "qs ipc call panel launcher",
+	overview = "qs -c CripertoShell ipc call overview toggle",
+	menu = "qs -c CripertoShell ipc call panel launcher",
 	generalMenu = "bash ~/.config/quickshell/CripertoShell/scripts/general-menu.sh",
-	clipboard = "qs ipc call panel clipboard",
-	mixer = "qs ipc call mixer open",
-	configApp = "qs ipc call configApp toggle",
-	gameoverlay = "qs ipc call gameOverlay toggle",
-	wallpaper = "qs ipc call wallpaper toggle",
-	emojiPicker = "qs ipc call panel emoji",
-	wlogout = "qs -p ~/.config/quickshell/CripertoShell/modules/wlogout/shell.qml",
-	wallpaperSearcher = "env QT_FORCE_HTTP1_1=1 qs -p ~/.config/quickshell/CripertoShell/wallpaper_searcher/shell.qml",
+	clipboard = "qs -c CripertoShell ipc call panel clipboard",
+	mixer = "qs -c CripertoShell ipc call mixer open",
+	configApp = "qs -c CripertoShell ipc call configApp toggle",
+	gameoverlay = "qs -c CripertoShell ipc call gameOverlay toggle",
+	wallpaper = "qs -c CripertoShell ipc call wallpaper toggle",
+	emojiPicker = "qs -c CripertoShell ipc call panel emoji",
+	wlogout = "env QML_IMPORT_PATH=\"$HOME/.config/quickshell:$HOME/.config\" qs -p ~/.config/quickshell/CripertoShell/modules/wlogout/shell.qml",
+	wallpaperSearcher = "env QT_FORCE_HTTP1_1=1 QML_IMPORT_PATH=\"$HOME/.config/quickshell:$HOME/.config\" qs -p ~/.config/quickshell/CripertoShell/wallpaper_searcher/shell.qml",
 	screenshot = "~/.config/hypr/scripts/screenshot.sh",
 	screenshotcut = "~/.config/hypr/scripts/slurp-custom.sh",
 	screenrecord = "~/.config/hypr/scripts/record-toggle.sh",
@@ -23,9 +23,9 @@ local sys_prog = {
 	quickFileManager = "~/.config/quickshell/CripertoShell/scripts/file-explorer.sh",
 	lock = "loginctl lock-session",
 	config = "bash ~/.config/quickshell/CripertoShell/scripts/general-menu.sh show_config_hyprland",
-	quickTerminal = [[CUSTOM_FORMAT="f" CUSTOM_EXEC_CMD='fish -c "$1 &"' CUSTOM_PLACEHOLDER="Ejecutar..." CUSTOM_ICON="terminal.svg" qs -p ~/.config/quickshell/CripertoShell/modules/launcher/custom-launcher.qml]],
-	viewer = "qs -p ~/.config/quickshell/CripertoShell/shortcuts_viewer/shortcuts-viewer.qml",
-	sidepanel = "qs ipc call panel sidepanelToggle",
+	quickTerminal = [[CUSTOM_FORMAT="f" CUSTOM_EXEC_CMD='fish -c "$1 &"' CUSTOM_PLACEHOLDER="Ejecutar..." CUSTOM_ICON="terminal.svg" env QML_IMPORT_PATH="$HOME/.config/quickshell:$HOME/.config" qs -p ~/.config/quickshell/CripertoShell/modules/launcher/custom-launcher.qml]],
+	viewer = "env QML_IMPORT_PATH=\"$HOME/.config/quickshell:$HOME/.config\" qs -p ~/.config/quickshell/CripertoShell/shortcuts_viewer/shortcuts-viewer.qml",
+	sidepanel = "qs -c CripertoShell ipc call panel sidepanelToggle",
 }
 
 -- =============================================================================
@@ -126,9 +126,9 @@ hl.bind(mainMod .. " + SHIFT + Tab", hl.dsp.focus({ workspace = "e-1" }))
 
 -- Alt+Tab estilo Windows (TabCycle)
 --Name: "config.shortcuts.tabcycle_next"
-hl.bind("ALT + Tab", hl.dsp.exec_cmd("qs ipc call tabcycle next"))
+hl.bind("ALT + Tab", hl.dsp.exec_cmd("qs -c CripertoShell ipc call tabcycle next"))
 --Name: "config.shortcuts.tabcycle_prev"
-hl.bind("ALT + SHIFT + Tab", hl.dsp.exec_cmd("qs ipc call tabcycle prev"))
+hl.bind("ALT + SHIFT + Tab", hl.dsp.exec_cmd("qs -c CripertoShell ipc call tabcycle prev"))
 
 -- Bucle dinámico para los workspaces 1-10
 for i = 1, 10 do
@@ -194,8 +194,8 @@ end)
 
 -- Alt release (liberación) sobre Alt_L/Alt_R: notifica al singleton TabCycle
 -- para cerrar overview + reset state. Al estar a nivel raíz se re-registra en cada reload.
-hl.exec_cmd("hyprctl keyword bindrn ', Alt_L, exec, qs ipc call tabcycle release'")
-hl.exec_cmd("hyprctl keyword bindrn ', Alt_R, exec, qs ipc call tabcycle release'")
+hl.exec_cmd("hyprctl keyword bindrn ', Alt_L, exec, qs -c CripertoShell ipc call tabcycle release'")
+hl.exec_cmd("hyprctl keyword bindrn ', Alt_R, exec, qs -c CripertoShell ipc call tabcycle release'")
 
 -- Super press/release: notifica a Quickshell para mostrar números de workspaces al mantener SUPER
 -- Usa echo (builtin, ~1ms) → /dev/shm en vez de qs ipc call (fork+exec, ~44ms).
