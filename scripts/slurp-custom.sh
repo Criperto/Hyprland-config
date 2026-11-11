@@ -1,5 +1,5 @@
 #!/bin/bash
-export QS_CONFIG_NAME="${QS_CONFIG_NAME:-CripertoShell}"
+unset QS_CONFIG_NAME
 export QML_IMPORT_PATH="${HOME}/.config/quickshell:${HOME}/.config${QML_IMPORT_PATH:+:$QML_IMPORT_PATH}"
 source ~/.config/quickshell/CripertoShell/scripts/i18n.sh 2>/dev/null
 
