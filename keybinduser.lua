@@ -22,10 +22,13 @@ hl.bind("XF86Calculator", hl.dsp.exec_cmd("gnome-calculator"))
 hl.bind("XF86EXPLORER", hl.dsp.exec_cmd("thunar ~/"))
 
 --Name: "config.shortcuts.notas" --CustomName: "Notas"
-hl.bind(mainMod .. " + N", hl.dsp.exec_cmd("qs-notes"))
+hl.bind(mainMod .. " + N", hl.dsp.exec_cmd("criperto.notes"))
 
 -- =============================================================================
 -- 2. ATAJOS LOCALES / PERSONALES
 -- =============================================================================
 -- Carga atajos específicos del usuario (cuentas privadas, servicios propios, etc.)
 pcall(require, "keybinduser.local")
+
+--Name: "config.shortcuts.spotify" --CustomName: "Spotify"
+hl.bind("XF86TOOLS", hl.dsp.exec_cmd("spotify-launcher"))

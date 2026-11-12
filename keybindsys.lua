@@ -14,8 +14,8 @@ local sys_prog = {
 	gameoverlay = "qs -c CripertoShell ipc call gameOverlay toggle",
 	wallpaper = "qs -c CripertoShell ipc call wallpaper toggle",
 	emojiPicker = "qs -c CripertoShell ipc call panel emoji",
-	wlogout = "env QML_IMPORT_PATH=\"$HOME/.config/quickshell:$HOME/.config\" qs -p ~/.config/quickshell/CripertoShell/modules/wlogout/shell.qml",
-	wallpaperSearcher = "env QT_FORCE_HTTP1_1=1 QML_IMPORT_PATH=\"$HOME/.config/quickshell:$HOME/.config\" qs -p ~/.config/quickshell/CripertoShell/wallpaper_searcher/shell.qml",
+	wlogout = "env -u QS_CONFIG_NAME QML_IMPORT_PATH=\"$HOME/.config/quickshell:$HOME/.config\" qs -p ~/.config/quickshell/CripertoShell/modules/wlogout/shell.qml",
+	wallpaperSearcher = "env -u QS_CONFIG_NAME QT_FORCE_HTTP1_1=1 QML_IMPORT_PATH=\"$HOME/.config/quickshell:$HOME/.config\" qs -p ~/.config/quickshell/CripertoShell/wallpaper_searcher/shell.qml",
 	screenshot = "bash ~/.config/hypr/scripts/screenshot.sh",
 	screenshotcut = "bash ~/.config/hypr/scripts/slurp-custom.sh",
 	screenrecord = "bash ~/.config/hypr/scripts/record-toggle.sh",
@@ -23,8 +23,8 @@ local sys_prog = {
 	quickFileManager = "bash ~/.config/quickshell/CripertoShell/scripts/file-explorer.sh",
 	lock = "loginctl lock-session",
 	config = "bash ~/.config/quickshell/CripertoShell/scripts/general-menu.sh show_config_hyprland",
-	quickTerminal = [[CUSTOM_FORMAT="f" CUSTOM_EXEC_CMD='fish -c "$1 &"' CUSTOM_PLACEHOLDER="Ejecutar..." CUSTOM_ICON="terminal.svg" env QML_IMPORT_PATH="$HOME/.config/quickshell:$HOME/.config" qs -p ~/.config/quickshell/CripertoShell/modules/launcher/custom-launcher.qml]],
-	viewer = "env QML_IMPORT_PATH=\"$HOME/.config/quickshell:$HOME/.config\" qs -p ~/.config/quickshell/CripertoShell/shortcuts_viewer/shortcuts-viewer.qml",
+	quickTerminal = [[CUSTOM_FORMAT="f" CUSTOM_EXEC_CMD='fish -c "$1 &"' CUSTOM_PLACEHOLDER="Ejecutar..." CUSTOM_ICON="terminal.svg" env -u QS_CONFIG_NAME QML_IMPORT_PATH="$HOME/.config/quickshell:$HOME/.config" qs -p ~/.config/quickshell/CripertoShell/modules/launcher/custom-launcher.qml]],
+	viewer = "env -u QS_CONFIG_NAME QML_IMPORT_PATH=\"$HOME/.config/quickshell:$HOME/.config\" qs -p ~/.config/quickshell/CripertoShell/shortcuts_viewer/shortcuts-viewer.qml",
 	sidepanel = "qs -c CripertoShell ipc call panel sidepanelToggle",
 }
 
