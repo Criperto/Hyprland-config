@@ -42,6 +42,14 @@ hl.config({
 	},
 
 	decoration = {
+		wobble = {
+			intensity = 0.50,
+			mass = 1.0,
+			damping = 12,
+			stiffness = 400,
+			mesh = 20,
+			enabled = true,
+		},
 		border_part_of_window = true,
 		dim_modal = true,
 		shadow = {
@@ -124,10 +132,10 @@ hl.config({
 			ignore_opacity = true,
 			new_optimizations = true,
 			xray = false,
-			noise = 0.012,
-			contrast = 1.05,
-			brightness = 1.02,
-			vibrancy = 0.35,
+			noise = 0.01200,
+			contrast = 1.050,
+			brightness = 1.020,
+			vibrancy = 0.350,
 			vibrancy_darkness = 0.1,
 			special = true,
 			popups = true,
