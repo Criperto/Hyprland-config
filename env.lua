@@ -13,7 +13,22 @@ hl.env("QT_STYLE_OVERRIDE",              "Kvantum")
 hl.env("QT_QPA_PLATFORMTHEME",           "qt6ct")
 hl.env("QT_WAYLAND_DISABLE_WINDOWDECORATION", "1")
 hl.env("QT_QPA_PLATFORM",               "wayland")
-hl.env("QSG_RHI_BACKEND",               "vulkan")
+local function has_hw_gpu()
+	local hw_vendors = { ["0x1002"] = true, ["0x8086"] = true, ["0x10de"] = true }
+	for i = 0, 3 do
+		local f = io.open("/sys/class/drm/card" .. i .. "/device/vendor", "r")
+		if f then
+			local v = f:read("*a"):match("0x%x+")
+			f:close()
+			if v and hw_vendors[v:lower()] then
+				return true
+			end
+		end
+	end
+	return false
+end
+
+hl.env("QSG_RHI_BACKEND",               has_hw_gpu() and "vulkan" or "opengl")
 
 --variables de entorno
 hl.env("CLUTTER_BACKEND", "wayland")
