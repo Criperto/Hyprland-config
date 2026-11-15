@@ -151,6 +151,15 @@ notify_saved() {
     local target_file="$1"
     local title="$2"
     local body="$3"
+    local display_path="$target_file"
+    case "$display_path" in
+        "$HOME"/*) display_path="~/${display_path#"$HOME"/}" ;;
+    esac
+    if [[ "$body" == *"%1"* ]]; then
+        body="${body//%1/$display_path}"
+    else
+        body="$body ($display_path)"
+    fi
     local app
     app=$(qs_t "applets.screenshot.app_name")
     command -v notify-send >/dev/null 2>&1 || return 0
@@ -258,7 +267,7 @@ if [ "$MODE" = "area" ]; then
         command -v wl-copy >/dev/null 2>&1 && wl-copy -t image/png < "$FILE"
         TITLE=$(qs_t "applets.screenshot.area_title")
         BODY=$(qs_t "applets.screenshot.area_body")
-        notify_saved "$FILE" "${TITLE:-Captura de área}" "${BODY:-Imagen guardada en el portapapeles}"
+        notify_saved "$FILE" "${TITLE:-Captura de área}" "${BODY:-Selección guardada en %1}"
     fi
     exit 0
 fi
@@ -272,7 +281,7 @@ if [ "$MON_COUNT" -le 1 ] || [ -z "$MONITORS" ]; then
     FILE="$SCREENSHOT_DIR/${DATE_STR}.png"
     if grim "$FILE"; then
         command -v wl-copy >/dev/null 2>&1 && wl-copy -t image/png < "$FILE"
-        notify_saved "$FILE" "${TITLE:-Captura guardada}" "${BODY:-Imagen guardada en el portapapeles y disco}"
+        notify_saved "$FILE" "${TITLE:-Captura guardada}" "${BODY:-Captura de pantalla guardada en %1}"
     fi
 else
     for mon in $MONITORS; do
@@ -285,6 +294,6 @@ else
 
     if [ -f "$FOCUSED_FILE" ]; then
         command -v wl-copy >/dev/null 2>&1 && wl-copy -t image/png < "$FOCUSED_FILE"
-        notify_saved "$FOCUSED_FILE" "${TITLE:-Captura guardada}" "${BODY:-Imágenes de $MON_COUNT monitores guardadas. Pantalla actual copiada al portapapeles.}"
+        notify_saved "$FOCUSED_FILE" "${TITLE:-Captura guardada}" "${BODY:-Captura de pantalla guardada en %1}"
     fi
 fi

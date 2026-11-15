@@ -1047,6 +1047,16 @@ cleanup() {
             local title; title=$(qs_t "applets.recording.saved_title")
             local body; body=$(qs_t "applets.recording.saved_body")
             local final_file="$OUTPUT"
+            local display_path="$final_file"
+            case "$display_path" in
+                "$HOME"/*) display_path="~/${display_path#"$HOME"/}" ;;
+            esac
+            [ -z "$body" ] && body="Grabación guardada en %1"
+            if [[ "$body" == *"%1"* ]]; then
+                body="${body//%1/$display_path}"
+            else
+                body="$body ($display_path)"
+            fi
 
             get_tinted_icon() {
                 local icon_name="$1"
