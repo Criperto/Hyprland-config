@@ -42,13 +42,17 @@ hl.config({
 	},
 
 	decoration = {
+		motion_blur = {
+			samples = 7,
+			enabled = false,
+		},
 		wobble = {
 			intensity = 0.50,
 			mass = 1.0,
 			damping = 12,
 			stiffness = 400,
 			mesh = 20,
-			enabled = true,
+			enabled = false,
 		},
 		border_part_of_window = true,
 		dim_modal = true,
@@ -63,10 +67,10 @@ hl.config({
 		dim_strength = 0.50,
 		dim_inactive = false,
 		glow = {
-			enabled = true,
-			range = 8,
-			render_power = 3,
-			color = "rgba(ffffff40)",
+			enabled = false,
+			range = 100,
+			render_power = 4,
+			color = "rgba(ff000040)",
 			color_inactive = "rgba(ffffff18)",
 		},
 		rounding_power = 2.00,
