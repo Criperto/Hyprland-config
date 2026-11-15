@@ -15,6 +15,9 @@ local function load_wal()
 	return c
 end
 local wal = load_wal()
+local active_c1 = (wal.color1 and wal.color1 ~= "") and wal.color1 or "rgb(8881FF)"
+local active_c2 = (wal.color2 and wal.color2 ~= "") and wal.color2 or "rgb(9B7FEB)"
+local inactive_bg = (wal.background and wal.background ~= "") and wal.background or "rgb(161027)"
 
 hl.config({
 	general = {
@@ -33,8 +36,8 @@ hl.config({
 		gaps_workspaces = 50,
 		border_size = 0,
 		col = {
-			active_border = { colors = { wal.color1, wal.color2 }, angle = 90 },
-			inactive_border = wal.background,
+			active_border = { colors = { active_c1, active_c2 }, angle = 90 },
+			inactive_border = inactive_bg,
 		},
 		resize_on_border = true,
 		allow_tearing = true,
