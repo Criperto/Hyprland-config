@@ -342,7 +342,7 @@ else
     RECORDER="$RECORDER_NORMAL"
 fi
 
-for _cmd in "$RECORDER" wf-recorder ffmpeg ffprobe pactl jq hyprctl; do
+for _cmd in "$RECORDER" wf-recorder ffmpeg ffprobe pactl jq; do
     _ensure_cmd "$_cmd" || exit 1
 done
 [ "$USE_MIC" -eq 1 ] && { _ensure_cmd arecord || exit 1; }
@@ -470,7 +470,66 @@ fi
 exec </dev/null
 
 # ── Config video/audio fija (una vez) ──
-HYPRCTL_MONITORS="$(hyprctl monitors -j 2>/dev/null)"
+# Primario: Hyprland; fallbacks: wlr-randr, swaymsg, niri.
+_get_monitors_json() {
+    if [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] && command -v hyprctl >/dev/null 2>&1; then
+        local out
+        out="$(hyprctl monitors -j 2>/dev/null || true)"
+        if [ -n "$out" ] && echo "$out" | jq -e 'type == "array"' >/dev/null 2>&1; then
+            printf '%s' "$out"
+            return 0
+        fi
+    fi
+
+    if command -v wlr-randr >/dev/null 2>&1; then
+        local out
+        out="$(wlr-randr --json 2>/dev/null || true)"
+        if [ -n "$out" ] && echo "$out" | jq -e 'type == "array"' >/dev/null 2>&1; then
+            echo "$out" | jq '[.[] | select(.enabled != false) | {
+                name: .name,
+                x: (.position.x // 0),
+                y: (.position.y // 0),
+                refreshRate: ((.modes // [] | map(select(.current == true)) | .[0].refresh) // 60),
+                focused: false
+            }] | if length > 0 then .[0].focused = true else . end'
+            return 0
+        fi
+    fi
+
+    if [ -n "${SWAYSOCK:-}" ] && command -v swaymsg >/dev/null 2>&1; then
+        local out
+        out="$(swaymsg -t get_outputs 2>/dev/null || true)"
+        if [ -n "$out" ] && echo "$out" | jq -e 'type == "array"' >/dev/null 2>&1; then
+            echo "$out" | jq '[.[] | select(.active == true) | {
+                name: .name,
+                x: (.rect.x // 0),
+                y: (.rect.y // 0),
+                refreshRate: ((.current_mode.refresh // 60000) / 1000),
+                focused: (.focused // false)
+            }]'
+            return 0
+        fi
+    fi
+
+    if [ -n "${NIRI_SOCKET:-}" ] && command -v niri >/dev/null 2>&1; then
+        local out
+        out="$(niri msg -j outputs 2>/dev/null || true)"
+        if [ -n "$out" ] && echo "$out" | jq -e 'type == "object"' >/dev/null 2>&1; then
+            echo "$out" | jq '[to_entries[] | {
+                name: .key,
+                x: (.value.logical.x // 0),
+                y: (.value.logical.y // 0),
+                refreshRate: ((.value.modes[.value.current_mode].refresh_rate // 60000) / 1000),
+                focused: false
+            }] | if length > 0 then .[0].focused = true else . end'
+            return 0
+        fi
+    fi
+
+    printf '[]'
+}
+
+HYPRCTL_MONITORS="$(_get_monitors_json)"
 if [ "$FPS_AUTO" = "true" ]; then
     HZ=$(echo "$HYPRCTL_MONITORS" | jq -r '.[] | select(.focused==true) | .refreshRate' 2>/dev/null)
     if [ -n "$HZ" ] && [ "$HZ" != "null" ]; then
@@ -982,7 +1041,8 @@ cleanup() {
         fi
 
         if [ "$notify_pref" = "true" ] && command -v notify-send &>/dev/null; then
-            source "$HOME/.config/quickshell/CripertoShell/scripts/i18n.sh" 2>/dev/null
+            source "$HOME/.config/quickshell/CripertoShell/scripts/i18n.sh" 2>/dev/null || true
+            declare -f qs_t >/dev/null 2>&1 || qs_t() { :; }
             local app_name; app_name=$(qs_t "applets.recording.app_name")
             local title; title=$(qs_t "applets.recording.saved_title")
             local body; body=$(qs_t "applets.recording.saved_body")
@@ -991,14 +1051,20 @@ cleanup() {
             get_tinted_icon() {
                 local icon_name="$1"
                 local base_svg="$HOME/.config/quickshell/CripertoShell/icons/$icon_name"
+                if [ ! -f "$base_svg" ]; then
+                    echo "camera-video"
+                    return 0
+                fi
                 local runtime_dir="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
-                local color
-                color=$(jq -r '.colors.color1' "$HOME/.cache/wal/colors.json" 2>/dev/null)
+                local color=""
+                if [ -f "$HOME/.cache/wal/colors.json" ]; then
+                    color=$(jq -r '.colors.color1 // empty' "$HOME/.cache/wal/colors.json" 2>/dev/null || true)
+                fi
                 [ -z "$color" ] || [ "$color" = "null" ] && color="#ffffff"
                 local hex="${color#\#}"
                 local target_svg="$runtime_dir/notif_${hex}_${icon_name}"
                 if [ ! -f "$target_svg" ]; then
-                    sed "s/fill=\"[^\"]*\"/fill=\"$color\"/g" "$base_svg" > "$target_svg" 2>/dev/null
+                    sed "s/fill=\"[^\"]*\"/fill=\"$color\"/g" "$base_svg" > "$target_svg" 2>/dev/null || { echo "camera-video"; return 0; }
                 fi
                 echo "$target_svg"
             }
