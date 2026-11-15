@@ -17,7 +17,7 @@ local sys_prog = {
 	wlogout = "env -u QS_CONFIG_NAME QML_IMPORT_PATH=\"$HOME/.config/quickshell:$HOME/.config\" qs -p ~/.config/quickshell/CripertoShell/modules/wlogout/shell.qml",
 	wallpaperSearcher = "env -u QS_CONFIG_NAME QT_FORCE_HTTP1_1=1 QML_IMPORT_PATH=\"$HOME/.config/quickshell:$HOME/.config\" qs -p ~/.config/quickshell/CripertoShell/wallpaper_searcher/shell.qml",
 	screenshot = "bash ~/.config/hypr/scripts/screenshot.sh",
-	screenshotcut = "bash ~/.config/hypr/scripts/slurp-custom.sh",
+	screenshotcut = "bash ~/.config/hypr/scripts/screenshot.sh --area",
 	screenrecord = "bash ~/.config/hypr/scripts/record-toggle.sh",
 	screenrecord_region = "bash ~/.config/hypr/scripts/record-toggle.sh --region",
 	quickFileManager = "bash ~/.config/quickshell/CripertoShell/scripts/file-explorer.sh",
