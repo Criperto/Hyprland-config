@@ -198,19 +198,27 @@ hl.exec_cmd("hyprctl keyword bindrn ', Alt_L, exec, qs -c CripertoShell ipc call
 hl.exec_cmd("hyprctl keyword bindrn ', Alt_R, exec, qs -c CripertoShell ipc call tabcycle release'")
 
 -- Super press/release: notifica a Quickshell para mostrar números de workspaces al mantener SUPER
--- Usa echo (builtin, ~1ms) → /dev/shm en vez de qs ipc call (fork+exec, ~44ms).
+-- Usa echo (builtin, ~1ms) → $XDG_RUNTIME_DIR (fallback /dev/shm por usuario) en vez de qs ipc call (~44ms).
 -- Quickshell detecta el cambio vía FileView+inotify (cero subprocesos).
-hl.bind("Super_L", hl.dsp.exec_cmd("echo 1 > /dev/shm/qs_super_state"), { non_consuming = true })
-hl.bind("Super_L", hl.dsp.exec_cmd("echo 0 > /dev/shm/qs_super_state"), { release = true, non_consuming = true })
+local _runtime_dir = os.getenv("XDG_RUNTIME_DIR")
+local _super_state_file
+if _runtime_dir and _runtime_dir ~= "" then
+	_super_state_file = _runtime_dir .. "/qs_super_state"
+else
+	_super_state_file = "/dev/shm/qs_super_state_" .. (os.getenv("USER") or "user")
+end
+
+hl.bind("Super_L", hl.dsp.exec_cmd("echo 1 > " .. _super_state_file), { non_consuming = true })
+hl.bind("Super_L", hl.dsp.exec_cmd("echo 0 > " .. _super_state_file), { release = true, non_consuming = true })
 hl.bind(
 	"SUPER + Super_L",
-	hl.dsp.exec_cmd("echo 0 > /dev/shm/qs_super_state"),
+	hl.dsp.exec_cmd("echo 0 > " .. _super_state_file),
 	{ release = true, non_consuming = true }
 )
-hl.bind("Super_R", hl.dsp.exec_cmd("echo 1 > /dev/shm/qs_super_state"), { non_consuming = true })
-hl.bind("Super_R", hl.dsp.exec_cmd("echo 0 > /dev/shm/qs_super_state"), { release = true, non_consuming = true })
+hl.bind("Super_R", hl.dsp.exec_cmd("echo 1 > " .. _super_state_file), { non_consuming = true })
+hl.bind("Super_R", hl.dsp.exec_cmd("echo 0 > " .. _super_state_file), { release = true, non_consuming = true })
 hl.bind(
 	"SUPER + Super_R",
-	hl.dsp.exec_cmd("echo 0 > /dev/shm/qs_super_state"),
+	hl.dsp.exec_cmd("echo 0 > " .. _super_state_file),
 	{ release = true, non_consuming = true }
 )
