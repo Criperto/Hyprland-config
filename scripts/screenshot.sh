@@ -16,7 +16,7 @@ while [[ $# -gt 0 ]]; do
         -h|--help)
             echo "Uso: $(basename "$0") [--full | --area]"
             echo "  --full            Captura pantalla completa / todos los monitores (defecto)"
-            echo "  -a, --area        Abre selector de región/ventana (qs-slurp o slurp)"
+            echo "  -a, --area        Abre selector de región/ventana (qs-slurp)"
             exit 0
             ;;
         *)
@@ -249,13 +249,8 @@ if [ "$MODE" = "area" ]; then
 
             magick "$TARGET_IMG" -crop "${W}x${H}+${X}+${Y}" +repage "$FILE"
         fi
-    elif command -v slurp >/dev/null 2>&1; then
-        # Fallback universal Wayland sin qs-slurp ni magick
-        GEO=$(slurp 2>/dev/null || true)
-        [ -z "$GEO" ] && exit 0
-        grim -g "$GEO" "$FILE"
     else
-        echo "ERROR: No se encontró qs-slurp/magick ni slurp para captura de área." >&2
+        echo "ERROR: No se encontró qs-slurp o magick para captura de área." >&2
         exit 1
     fi
 
