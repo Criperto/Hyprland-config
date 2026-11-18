@@ -23,7 +23,7 @@ local sys_prog = {
 	quickFileManager = "bash ~/.config/quickshell/CripertoShell/scripts/file-explorer.sh",
 	lock = "loginctl lock-session",
 	config = "bash ~/.config/quickshell/CripertoShell/scripts/general-menu.sh show_config_hyprland",
-	quickTerminal = [[CUSTOM_FORMAT="f" CUSTOM_EXEC_CMD='fish -c "$1 &"' CUSTOM_PLACEHOLDER="Ejecutar..." CUSTOM_ICON="terminal.svg" env -u QS_CONFIG_NAME QML_IMPORT_PATH="$HOME/.config/quickshell:$HOME/.config" qs -p ~/.config/quickshell/CripertoShell/modules/launcher/custom-launcher.qml]],
+	quickTerminal = [[CUSTOM_FORMAT="f" CUSTOM_EXEC_CMD='sh -c "$1 &"' CUSTOM_PLACEHOLDER="Ejecutar..." CUSTOM_ICON="terminal.svg" env -u QS_CONFIG_NAME QML_IMPORT_PATH="$HOME/.config/quickshell:$HOME/.config" qs -p ~/.config/quickshell/CripertoShell/modules/launcher/custom-launcher.qml]],
 	viewer = "env -u QS_CONFIG_NAME QML_IMPORT_PATH=\"$HOME/.config/quickshell:$HOME/.config\" qs -p ~/.config/quickshell/CripertoShell/shortcuts_viewer/shortcuts-viewer.qml",
 	sidepanel = "qs -c CripertoShell ipc call panel sidepanelToggle",
 }

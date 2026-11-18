@@ -7,7 +7,7 @@ local mainMod = "SUPER"
 --Title: common.categories.apps
 
 --Name: "config.shortcuts.terminal" --CustomName: "Super Term"
-hl.bind(mainMod .. " + RETURN", hl.dsp.exec_cmd("kitty -e fish"))
+hl.bind(mainMod .. " + RETURN", hl.dsp.exec_cmd("kitty"))
 --Name: "config.shortcuts.filemanager" --CustomName: "Abrir explorador de archivos principal."
 hl.bind(mainMod .. " + E", hl.dsp.exec_cmd("thunar"))
 --Name: "config.shortcuts.browser" --CustomName: "Abrir navegador web."
