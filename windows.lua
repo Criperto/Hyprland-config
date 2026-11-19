@@ -12,7 +12,7 @@ hl.config({
 		animate_mouse_windowdragging = false,
 		animate_manual_resizes = false,
 		focus_on_activate = false,
-		session_lock_xray = false,
+		session_lock_xray = true,
 		mouse_move_focuses_monitor = true,
 		close_special_on_empty = true,
 		middle_click_paste = true,
@@ -21,6 +21,11 @@ hl.config({
 		enable_swallow = true,
 	},
 	render = {
+		cm_auto_hdr = 0,
+		cm_enabled = true,
+		new_render_scheduling = false,
+		direct_scanout = 0,
+		use_fp16 = 2,
 		use_shader_blur_blend = true,
 	},
 })
@@ -121,7 +126,7 @@ hl.window_rule({
 	name = "qs_floating_windows",
 	match = {
 		class = "org.quickshell|quickshell",
-		title = "^(qs-config|qs-shortcuts-viewer|qs-wallpaper-searcher|qs-notes)$",
+		title = "^(qs-config|qs-shortcuts-viewer|qs-notes)$",
 	},
 	float = true,
 	center = true,
