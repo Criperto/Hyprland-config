@@ -6,4 +6,11 @@
 -- deben definirse en 'devices.local.lua' (ignorado por Git).
 
 -- Cargar configuración local del equipo si existe
-pcall(require, "devices.local")
+do
+	local xdg = os.getenv("XDG_CONFIG_HOME")
+	local local_path = (xdg and xdg ~= "" and xdg or (os.getenv("HOME") .. "/.config")) .. "/hypr/devices.local.lua"
+	local chunk = loadfile(local_path)
+	if chunk then
+		chunk()
+	end
+end
