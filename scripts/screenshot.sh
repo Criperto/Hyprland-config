@@ -125,7 +125,7 @@ _query_monitors_json() {
     printf '[]'
 }
 
-# Obtener o cachear ícono teñido con color1 de Pywal (con fallback estándar)
+# Obtener o cachear ícono teñido con color1 de la paleta (con fallback estándar)
 get_tinted_icon() {
     local icon_name="$1"
     local base_svg="$XDG_CFG/quickshell/CripertoShell/icons/$icon_name"

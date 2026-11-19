@@ -1,4 +1,4 @@
--- Carga colores de pywal — regenerar con: hyprctl reload tras ejecutar pywal
+-- Carga colores generados por matugen (~/.cache/wal/colors-hyprland.conf) — regenerar con: hyprctl reload tras aplicar tema
 local function load_wal()
 	local c = {}
 	local f = io.open(os.getenv("HOME") .. "/.cache/wal/colors-hyprland.conf", "r")
