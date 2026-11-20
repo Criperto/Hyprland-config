@@ -125,6 +125,43 @@ _query_monitors_json() {
     printf '[]'
 }
 
+# ── Cursor por hardware temporal ───────────────────────────────────────────
+# Con cursor por software (cursor:no_hardware_cursors = true) Hyprland
+# compone el cursor en el framebuffer y grim lo incrusta en la captura.
+# Se fuerza cursor por hardware solo durante grim y se restaura con reload.
+_CURSOR_RELOAD_PENDING=0
+
+_cursor_supported() {
+    [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] && command -v hyprctl >/dev/null 2>&1
+}
+
+_cursor_hardware_active() {
+    hyprctl monitors -j 2>/dev/null | jq -e 'length > 0 and (map(.hardwareCursorsInUse) | all)' >/dev/null 2>&1
+}
+
+_cursor_force_hardware() {
+    _CURSOR_RELOAD_PENDING=0
+    _cursor_supported || return 0
+    command -v jq >/dev/null 2>&1 || return 0
+    _cursor_hardware_active && return 0
+
+    hyprctl eval 'hl.config({ cursor = { no_hardware_cursors = 0 } })' >/dev/null 2>&1 || return 0
+    _CURSOR_RELOAD_PENDING=1
+
+    local i
+    for i in $(seq 1 8); do
+        _cursor_hardware_active && return 0
+        sleep 0.015
+    done
+}
+
+_cursor_restore() {
+    [ "${_CURSOR_RELOAD_PENDING:-0}" -eq 1 ] || return 0
+    _CURSOR_RELOAD_PENDING=0
+    _cursor_supported || return 0
+    hyprctl reload config-only >/dev/null 2>&1 || hyprctl reload >/dev/null 2>&1 || true
+}
+
 # Obtener o cachear ícono teñido con color1 de la paleta (con fallback estándar)
 get_tinted_icon() {
     local icon_name="$1"
@@ -196,12 +233,14 @@ if [ "$MODE" = "area" ]; then
             done
             rm -f "$RUNTIME_DIR/qs_screengrab.png"
         }
-        trap cleanup_area EXIT INT TERM
+        trap 'cleanup_area; _cursor_restore' EXIT INT TERM
 
+        _cursor_force_hardware
         for mon in $MONITORS; do
             grim -o "$mon" "$RUNTIME_DIR/qs_screengrab_${mon}.png" &
         done
         wait
+        _cursor_restore
 
         SELECTION=$("$QS_SLURP")
         [ -z "$SELECTION" ] && exit 0
@@ -273,21 +312,26 @@ if [ "$MODE" = "area" ]; then
 fi
 
 # ── Modo pantalla completa ──────────────────────────────────────────────────
+trap '_cursor_restore' EXIT INT TERM
 TITLE=$(qs_t "applets.screenshot.saved_title")
 BODY=$(qs_t "applets.screenshot.saved_body")
 MON_COUNT=$(echo "$MONITORS" | wc -w)
 
 if [ "$MON_COUNT" -le 1 ] || [ -z "$MONITORS" ]; then
     FILE="$SCREENSHOT_DIR/${DATE_STR}.png"
+    _cursor_force_hardware
     if grim "$FILE"; then
         command -v wl-copy >/dev/null 2>&1 && wl-copy -t image/png < "$FILE"
         notify_saved "$FILE" "${TITLE:-Captura guardada}" "${BODY:-Captura de pantalla guardada en %1}"
     fi
+    _cursor_restore
 else
+    _cursor_force_hardware
     for mon in $MONITORS; do
         grim -o "$mon" "$SCREENSHOT_DIR/${DATE_STR}-${mon}.png" &
     done
     wait
+    _cursor_restore
 
     [ -z "$FOCUSED_MON" ] && FOCUSED_MON=$(echo "$MONITORS" | head -n 1)
     FOCUSED_FILE="$SCREENSHOT_DIR/${DATE_STR}-${FOCUSED_MON}.png"
