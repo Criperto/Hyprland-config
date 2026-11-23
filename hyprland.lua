@@ -1,14 +1,46 @@
-pcall(require, "monitors")
-pcall(require, "workspaces")
-require("autostart")
-require("env")
-require("perm")
-require("theme")
-require("input")
-require("keybinduser")
-require("keybindsys")
-require("windows")
-require("devices")
-pcall(require, "user_settings")
-require("gamemode")
+local src = debug.getinfo(1, "S").source
+local xdg = os.getenv("XDG_CONFIG_HOME")
+local hypr_dir = (src:sub(1, 1) == "@" and src:match("@(.+)/[^/]+$"))
+	or ((xdg and xdg ~= "" and xdg or (os.getenv("HOME") .. "/.config")) .. "/hypr")
 
+local function _load_mod(name, optional)
+	local candidates = {
+		hypr_dir .. "/local/" .. name .. ".local.lua",
+		hypr_dir .. "/" .. name .. ".lua",
+	}
+	for _, path in ipairs(candidates) do
+		local f = io.open(path, "r")
+		if f then
+			f:close()
+			local chunk, load_err = loadfile(path)
+			if chunk then
+				if optional then
+					local ok, run_err = pcall(chunk)
+					if ok then
+						return true
+					end
+					io.stderr:write("[hyprland.lua] runtime error in " .. path .. ": " .. tostring(run_err) .. "\n")
+				else
+					chunk()
+					return true
+				end
+			else
+				io.stderr:write("[hyprland.lua] syntax error in " .. path .. ": " .. tostring(load_err) .. "\n")
+			end
+		end
+	end
+	return false
+end
+
+_load_mod("monitors", true)
+_load_mod("workspaces", true)
+_load_mod("autostart", false)
+_load_mod("env", false)
+_load_mod("perm", false)
+_load_mod("theme", false)
+_load_mod("input", false)
+_load_mod("keybinduser", false)
+_load_mod("keybindsys", false)
+_load_mod("windows", false)
+_load_mod("devices", true)
+_load_mod("gamemode", false)

@@ -1,87 +1,10 @@
 local mainMod = "SUPER"
 
 -- =============================================================================
--- 0. OVERRIDES LOCALES (cargados ANTES que los defaults; ignorados por Git)
--- =============================================================================
-local _local_keys = {}
-local _local_names = {}
-local _self_line_to_name = {}
-local _orig_bind = hl["bind"]
-
-local function _norm_key(k)
-	return tostring(k or ""):gsub("%s+", " "):gsub("^%s+", ""):gsub("%s+$", ""):upper()
-end
-
-do
-	local xdg = os.getenv("XDG_CONFIG_HOME")
-	local hypr_dir = (xdg and xdg ~= "" and xdg or (os.getenv("HOME") .. "/.config")) .. "/hypr"
-	local local_path = hypr_dir .. "/keybinduser.local.lua"
-	local self_path = hypr_dir .. "/keybinduser.lua"
-
-	local fl = io.open(local_path, "r")
-	if fl then
-		local pending = nil
-		for line in fl:lines() do
-			local n = line:match('^%s*%-%-%s*[Nn]ame:%s*"([^"]+)"')
-			if n then
-				pending = n
-			elseif pending and line:match('^%s*hl%.bind%(') then
-				_local_names[pending] = true
-				pending = nil
-			elseif line:match('%S') and not line:match('^%s*%-%-') then
-				pending = nil
-			end
-		end
-		fl:close()
-	end
-
-	local fs = io.open(self_path, "r")
-	if fs then
-		local pending = nil
-		local lnum = 0
-		for line in fs:lines() do
-			lnum = lnum + 1
-			local n = line:match('^%s*%-%-%s*[Nn]ame:%s*"([^"]+)"')
-			if n then
-				pending = n
-			elseif pending and line:match('^%s*hl%.bind%(') then
-				_self_line_to_name[lnum] = pending
-				pending = nil
-			elseif line:match('%S') and not line:match('^%s*%-%-') then
-				pending = nil
-			end
-		end
-		fs:close()
-	end
-
-	hl["bind"] = function(keys, action)
-		_local_keys[_norm_key(keys)] = true
-		return _orig_bind(keys, action)
-	end
-
-	local chunk = loadfile(local_path)
-	if chunk then
-		pcall(chunk)
-	end
-
-	hl["bind"] = function(keys, action)
-		if _local_keys[_norm_key(keys)] then
-			return
-		end
-		if debug and debug.getinfo then
-			local info = debug.getinfo(2, "l")
-			local nm = info and _self_line_to_name[info.currentline]
-			if nm and _local_names[nm] then
-				return
-			end
-		end
-		return _orig_bind(keys, action)
-	end
-end
-
--- =============================================================================
 -- 1. APLICACIONES DE USUARIO GENÉRICAS (Defaults compartidos)
 -- =============================================================================
+-- Las personalizaciones del usuario o de CripertoShell Settings se guardan en
+-- 'local/keybinduser.local.lua' (ignorado por Git), manteniendo este archivo intacto.
 
 --Title: common.categories.apps
 
@@ -102,5 +25,3 @@ hl.bind("XF86EXPLORER", hl.dsp.exec_cmd("xdg-open ~"))
 
 --Name: "config.shortcuts.notas" --CustomName: "Notas"
 hl.bind(mainMod .. " + N", hl.dsp.exec_cmd("criperto-notes"))
-
-hl["bind"] = _orig_bind
