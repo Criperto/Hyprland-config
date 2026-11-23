@@ -10,7 +10,7 @@ hl.config({
 	misc = {
 		disable_splash_rendering = true,
 		animate_mouse_windowdragging = false,
-		animate_manual_resizes = false,
+		animate_manual_resizes = true,
 		focus_on_activate = false,
 		session_lock_xray = true,
 		mouse_move_focuses_monitor = true,
