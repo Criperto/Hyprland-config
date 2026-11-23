@@ -62,8 +62,8 @@ hl.config({
 		shadow = {
 			sharp = false,
 			scale = 1.00,
-			render_power = 3,
-			range = 26,
+			render_power = 2,
+			range = 2,
 			enabled = false,
 		},
 		dim_special = 0.20,
