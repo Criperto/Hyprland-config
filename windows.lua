@@ -132,10 +132,11 @@ hl.window_rule({
 	center = true,
 })
 
---- Layer rules (orden de z-index para Quickshell)
+--- Layer rules (orden de z-index para Quickshell; en Hyprland menor order se dibuja encima / al final)
 hl.layer_rule({ name = "overview", match = { namespace = "qs-overview" }, order = 52 })
 hl.layer_rule({ name = "wallpaper", match = { namespace = "qs-wallpaper-picker" }, order = 51 })
 hl.layer_rule({ name = "gameoverlay", match = { namespace = "gameoverlay" }, order = 50 })
+hl.layer_rule({ name = "welcome", match = { namespace = "(qs|qsf)-welcome" }, order = 49 })
 hl.layer_rule({ name = "dock", match = { namespace = "qs-dock" }, order = 13 })
 hl.layer_rule({ name = "dock-menu", match = { namespace = "qs-dock-menu" }, order = 12 })
 hl.layer_rule({ name = "dock-preview", match = { namespace = "qs-dock-preview" }, order = 11 })
@@ -146,8 +147,8 @@ hl.layer_rule({ name = "customlauncher", match = { namespace = "(qs|qsf)-custom-
 hl.layer_rule({ name = "clipboard", match = { namespace = "(qs|qsf)-clipboard-launcher" }, order = 5 })
 hl.layer_rule({ name = "applancher", match = { namespace = "(qs|qsf)-app-launcher" }, order = 4 })
 hl.layer_rule({ name = "osd_notifications", match = { namespace = "notif_osd" }, order = 3 })
-hl.layer_rule({ name = "polkit", match = { namespace = "qs-polkit" }, order = 2 })
-hl.layer_rule({ name = "sudoask", match = { namespace = "qs-asksudo" }, order = 1 })
+hl.layer_rule({ name = "polkit", match = { namespace = "qs-polkit" }, order = -90 })
+hl.layer_rule({ name = "sudoask", match = { namespace = "qs-asksudo" }, order = -100 })
 
 -- Blur unificado para todas las superficies de Quickshell
 hl.layer_rule({
