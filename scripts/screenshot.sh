@@ -132,12 +132,15 @@ _query_monitors_json() {
     printf '[]'
 }
 
-# ── Cursor por hardware temporal ───────────────────────────────────────────
-# Con cursor por software (cursor:no_hardware_cursors = 1) Hyprland
-# compone el cursor en el framebuffer y grim lo incrusta en la captura.
-# Se fuerza cursor por hardware solo durante grim y se restaura directo sin reload.
+# ── Ocultación temporal de cursor (hardware + invisible + espera de 1 frame) ──
+# Con cursor por software (cursor:no_hardware_cursors = 1) Hyprland compone el
+# cursor en el framebuffer. Cambiar solo no_hardware_cursors = 0 sin esperar un
+# refresco (VBlank) deja el cursor del frame anterior en pantalla estática o si
+# hay fallback por software. Combinamos no_hardware_cursors = 0 + invisible = true
+# esperando 1 frame completo del monitor antes de grim y restaurando directo.
 _CURSOR_RELOAD_PENDING=0
 _CURSOR_ORIG_NHC=""
+_CURSOR_ORIG_INV=""
 _CURSOR_RESTORE_PID=""
 
 _cursor_supported() {
@@ -151,37 +154,48 @@ _cursor_hardware_active() {
 _cursor_force_hardware() {
     _CURSOR_RELOAD_PENDING=0
     _CURSOR_ORIG_NHC=""
+    _CURSOR_ORIG_INV=""
     _cursor_supported || return 0
-    [ "${ALL_HW_CURSORS:-0}" = "1" ] && return 0
-    command -v jq >/dev/null 2>&1 || return 0
 
-    local opt_json
-    opt_json=$(hyprctl getoption cursor:no_hardware_cursors -j 2>/dev/null || true)
-    if [[ "$opt_json" =~ \"int\"[[:space:]]*:[[:space:]]*([0-9]+) ]]; then
+    local batch_out
+    batch_out=$(hyprctl --batch "j/getoption cursor:no_hardware_cursors;j/getoption cursor:invisible" 2>/dev/null || true)
+    if [[ "$batch_out" =~ \"cursor:no_hardware_cursors\"[^}]*\"int\"[[:space:]]*:[[:space:]]*([0-9]+) ]]; then
         _CURSOR_ORIG_NHC="${BASH_REMATCH[1]}"
-        if [ "$_CURSOR_ORIG_NHC" = "0" ]; then
-            _CURSOR_ORIG_NHC=""
-            return 0
-        fi
+    fi
+    if [[ "$batch_out" =~ \"cursor:invisible\"[^}]*\"bool\"[[:space:]]*:[[:space:]]*(true|false) ]]; then
+        _CURSOR_ORIG_INV="${BASH_REMATCH[1]}"
     fi
 
-    hyprctl eval 'hl.config({ cursor = { no_hardware_cursors = 0 } })' >/dev/null 2>&1 || return 0
-    _CURSOR_RELOAD_PENDING=1
+    if [ "$_CURSOR_ORIG_INV" = "true" ] && { [ "$_CURSOR_ORIG_NHC" = "0" ] || [ "${ALL_HW_CURSORS:-0}" = "1" ]; }; then
+        return 0
+    fi
 
-    local i
-    for i in $(seq 1 12); do
-        _cursor_hardware_active && return 0
-        sleep 0.005
-    done
+    _CURSOR_RELOAD_PENDING=1
+    if ! hyprctl eval 'hl.config({ cursor = { no_hardware_cursors = 0, invisible = true } })' >/dev/null 2>&1; then
+        _CURSOR_RELOAD_PENDING=0
+        return 0
+    fi
+
+    # Esperar al menos 1 VBlank para garantizar que el compositor presente un frame sin cursor
+    sleep "${FRAME_WAIT_SEC:-0.023}"
+    if [ "${ALL_HW_CURSORS:-0}" != "1" ] && command -v jq >/dev/null 2>&1; then
+        local i
+        for i in 1 2 3; do
+            _cursor_hardware_active && return 0
+            sleep 0.004
+        done
+    fi
 }
 
 _cursor_restore_now() {
-    if [ -n "${_CURSOR_ORIG_NHC:-}" ]; then
-        hyprctl eval "hl.config({ cursor = { no_hardware_cursors = ${_CURSOR_ORIG_NHC} } })" >/dev/null 2>&1 || \
-            hyprctl reload config-only >/dev/null 2>&1 || hyprctl reload >/dev/null 2>&1 || true
+    local nhc="${_CURSOR_ORIG_NHC:-}"
+    local inv="${_CURSOR_ORIG_INV:-false}"
+    if [ -n "$nhc" ]; then
+        hyprctl eval "hl.config({ cursor = { no_hardware_cursors = ${nhc}, invisible = ${inv} } })" >/dev/null 2>&1 && return 0
     else
-        hyprctl reload config-only >/dev/null 2>&1 || hyprctl reload >/dev/null 2>&1 || true
+        hyprctl eval "hl.config({ cursor = { invisible = ${inv} } })" >/dev/null 2>&1 || true
     fi
+    hyprctl reload config-only >/dev/null 2>&1 || hyprctl reload >/dev/null 2>&1 || true
 }
 
 _cursor_restore() {
@@ -256,18 +270,21 @@ notify_saved() {
 }
 
 MONITORS_JSON=$(_query_monitors_json)
-IFS=$'\t' read -r MONITORS_CSV FOCUSED_MON ALL_HW_CURSORS < <(
+IFS=$'\t' read -r MONITORS_CSV FOCUSED_MON ALL_HW_CURSORS FRAME_WAIT_SEC < <(
     printf '%s' "$MONITORS_JSON" | jq -r '
         if type == "array" and length > 0 then
+            ([.[] | (.refreshRate // 60) | select(. > 1)] | min // 60) as $hz |
+            (((1000.0 / $hz) + 6.0) | ceil | if . < 10 then 10 elif . > 50 then 50 else . end) as $ms |
             [
                 ([.[].name] | join(",")),
                 (([.[] | select(.focused) | .name] | .[0]) // .[0].name // ""),
-                (if ([.[] | .hardwareCursorsInUse == true] | all) then "1" else "0" end)
+                (if ([.[] | .hardwareCursorsInUse == true] | all) then "1" else "0" end),
+                (($ms / 1000.0) | tostring)
             ] | @tsv
         else
-            ["", "", "0"] | @tsv
+            ["", "", "0", "0.023"] | @tsv
         end
-    ' 2>/dev/null || printf '\t\t0\n'
+    ' 2>/dev/null || printf '\t\t0\t0.023\n'
 )
 MONITORS="${MONITORS_CSV//,/$'\n'}"
 
@@ -276,13 +293,34 @@ if [ "$MODE" = "area" ]; then
     QS_SLURP="$XDG_CFG/quickshell/CripertoShell/scripts/qs-slurp"
 
     if [ -x "$QS_SLURP" ] && command -v magick >/dev/null 2>&1 && [ -n "$MONITORS" ]; then
+        AREA_LOCK_DIR="$RUNTIME_DIR/qs-screenshot-area.lock"
+        if ! mkdir "$AREA_LOCK_DIR" 2>/dev/null; then
+            OLD_PID=$(cat "$AREA_LOCK_DIR/pid" 2>/dev/null || true)
+            if [ -n "$OLD_PID" ] && kill -0 "$OLD_PID" 2>/dev/null; then
+                exit 0
+            fi
+            rm -rf "$AREA_LOCK_DIR" 2>/dev/null || true
+            mkdir "$AREA_LOCK_DIR" 2>/dev/null || exit 0
+        fi
+        printf '%s\n' "$$" > "$AREA_LOCK_DIR/pid"
+
+        _SLURP_PID=""
+        SLURP_OUT_FILE="$RUNTIME_DIR/qs_slurp_out_$$"
+
         cleanup_area() {
+            if [ -n "${_SLURP_PID:-}" ]; then
+                pkill -P "$_SLURP_PID" 2>/dev/null || true
+                kill "$_SLURP_PID" 2>/dev/null || true
+            fi
             for mon in $MONITORS; do
                 rm -f "$RUNTIME_DIR/qs_screengrab_${mon}.png"
             done
-            rm -f "$RUNTIME_DIR/qs_screengrab.png"
+            rm -f "$RUNTIME_DIR/qs_screengrab.png" "$SLURP_OUT_FILE"
+            rm -rf "$AREA_LOCK_DIR" 2>/dev/null || true
         }
-        trap 'cleanup_area; _cursor_restore' EXIT INT TERM
+        trap 'cleanup_area; _cursor_restore' EXIT
+        trap 'exit 130' INT
+        trap 'exit 143' TERM
 
         _cursor_force_hardware
         for mon in $MONITORS; do
@@ -291,7 +329,11 @@ if [ "$MODE" = "area" ]; then
         wait
         _cursor_restore_async
 
-        SELECTION=$(QS_SLURP_MONITORS="$MONITORS" "$QS_SLURP")
+        QS_SLURP_MONITORS="$MONITORS" "$QS_SLURP" > "$SLURP_OUT_FILE" &
+        _SLURP_PID=$!
+        wait "$_SLURP_PID" 2>/dev/null || true
+        _SLURP_PID=""
+        SELECTION=$(cat "$SLURP_OUT_FILE" 2>/dev/null || true)
         [ -z "$SELECTION" ] && exit 0
 
         TARGET_IMG=""
@@ -374,7 +416,9 @@ if [ "$MODE" = "area" ]; then
 fi
 
 # ── Modo pantalla completa ──────────────────────────────────────────────────
-trap '_cursor_restore' EXIT INT TERM
+trap '_cursor_restore' EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 SCREENSHOT_DIR=$(_resolve_screenshot_dir)
 mkdir -p "$SCREENSHOT_DIR"
 _load_i18n
