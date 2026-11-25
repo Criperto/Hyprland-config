@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-CONF_FILE="$HOME/.config/hypr/hyprsunset.conf"
+CONF_FILE="$HOME/.config/hypr/conf/hyprsunset.conf"
 
 if [ -f "$CONF_FILE" ]; then
     # Usar awk para revisar los valores de gamma.

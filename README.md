@@ -15,9 +15,9 @@ Este repositorio contiene la configuración modular de **Hyprland** en Lua (`hyp
 
 ### Qué incluye este repositorio
 
-- **`hyprland.lua`**: Punto de entrada que carga cada módulo priorizando overrides locales en `local/<módulo>.local.lua` (ignorados por Git) con fallback automático a los archivos base.
-- **Módulos base (`.lua`):** `theme.lua`, `windows.lua`, `input.lua`, `env.lua`, `keybindsys.lua`, `keybinduser.lua`, `autostart.lua`, `perm.lua`, `devices.lua` y `gamemode.lua`.
-- **Configuración auxiliar:** `hypridle.conf` y `hyprsunset.conf`.
+- **`hyprland.lua`**: Punto de entrada que carga cada módulo priorizando overrides locales en `local/<módulo>.local.lua` (ignorados por Git) con fallback automático a `defaults/<módulo>.lua`.
+- **`defaults/` (`.lua`):** `theme.lua`, `windows.lua`, `input.lua`, `env.lua`, `keybindsys.lua`, `keybinduser.lua`, `autostart.lua`, `perm.lua`, `devices.lua` y `gamemode.lua`.
+- **`conf/`:** Configuración auxiliar (`hypridle.conf` y `hyprsunset.conf`).
 - **`scripts/`:** Utilidades para capturas (`screenshot.sh`), grabación de pantalla (`record-screen.sh`, `record-toggle.sh`), brillo/gamma (`check_gamma.sh`), audio (`audio-step.sh`) y fondo (`wallpaper.sh`).
 
 ### Licencia
@@ -37,9 +37,9 @@ This repository holds the modular **Hyprland** Lua configuration (`hyprland.lua`
 
 ### What's inside
 
-- **`hyprland.lua`**: Entrypoint loading every module with local overrides resolved from `local/<module>.local.lua` (Git-ignored) before falling back to clean base defaults.
-- **Base modules (`.lua`):** `theme.lua`, `windows.lua`, `input.lua`, `env.lua`, `keybindsys.lua`, `keybinduser.lua`, `autostart.lua`, `perm.lua`, `devices.lua`, and `gamemode.lua`.
-- **Auxiliary configs:** `hypridle.conf` and `hyprsunset.conf`.
+- **`hyprland.lua`**: Entrypoint loading every module with local overrides resolved from `local/<module>.local.lua` (Git-ignored) before falling back to `defaults/<module>.lua`.
+- **`defaults/` (`.lua`):** `theme.lua`, `windows.lua`, `input.lua`, `env.lua`, `keybindsys.lua`, `keybinduser.lua`, `autostart.lua`, `perm.lua`, `devices.lua`, and `gamemode.lua`.
+- **`conf/`:** Auxiliary configs (`hypridle.conf` and `hyprsunset.conf`).
 - **`scripts/`:** Helper scripts for screenshots (`screenshot.sh`), screen recording (`record-screen.sh`, `record-toggle.sh`), gamma check (`check_gamma.sh`), volume steps (`audio-step.sh`), and wallpapers (`wallpaper.sh`).
 
 ### License

@@ -4,12 +4,11 @@ local/
 *.local.lua
 user_settings.lua
 
-# Archivos de monitores/legacy y config auxiliares generados localmente
+# Archivos de monitores/legacy generados localmente
 monitors.lua
 workspaces.lua
 monitors.conf
 workspaces.conf
-hyprsunset.conf
 
 # Backups & temp files
 *.bak
