@@ -1041,7 +1041,7 @@ cleanup() {
         fi
 
         if [ "$notify_pref" = "true" ] && command -v notify-send &>/dev/null; then
-            source "$HOME/.config/quickshell/CripertoShell/scripts/i18n.sh" 2>/dev/null || true
+            source "$HOME/.config/quickshell/CripertoShell/scripts/lib/i18n.sh" 2>/dev/null || true
             declare -f qs_t >/dev/null 2>&1 || qs_t() { :; }
             local app_name; app_name=$(qs_t "applets.recording.app_name")
             local title; title=$(qs_t "applets.recording.saved_title")

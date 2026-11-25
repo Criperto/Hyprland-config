@@ -35,7 +35,7 @@ _I18N_LOADED=0
 _load_i18n() {
     [ "$_I18N_LOADED" -eq 1 ] && return 0
     _I18N_LOADED=1
-    local i18n_script="$XDG_CFG/quickshell/CripertoShell/scripts/i18n.sh"
+    local i18n_script="$XDG_CFG/quickshell/CripertoShell/scripts/lib/i18n.sh"
     if [ -f "$i18n_script" ]; then
         # shellcheck disable=SC1090
         source "$i18n_script" 2>/dev/null || true
@@ -290,7 +290,7 @@ MONITORS="${MONITORS_CSV//,/$'\n'}"
 
 if [ "$MODE" = "area" ]; then
     RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
-    QS_SLURP="$XDG_CFG/quickshell/CripertoShell/scripts/qs-slurp"
+    QS_SLURP="$XDG_CFG/quickshell/CripertoShell/scripts/cli/qs-slurp"
 
     if [ -x "$QS_SLURP" ] && command -v magick >/dev/null 2>&1 && [ -n "$MONITORS" ]; then
         AREA_LOCK_DIR="$RUNTIME_DIR/qs-screenshot-area.lock"

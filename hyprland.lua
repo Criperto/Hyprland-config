@@ -6,6 +6,7 @@ local hypr_dir = (src:sub(1, 1) == "@" and src:match("@(.+)/[^/]+$"))
 local function _load_mod(name, optional)
 	local candidates = {
 		hypr_dir .. "/local/" .. name .. ".local.lua",
+		hypr_dir .. "/defaults/" .. name .. ".lua",
 		hypr_dir .. "/" .. name .. ".lua",
 	}
 	for _, path in ipairs(candidates) do

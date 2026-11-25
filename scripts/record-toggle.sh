@@ -24,7 +24,7 @@ fi
 GEOMETRY=""
 if [ "$1" = "--region" ]; then
     # Obtener la selección mediante qs-slurp
-    SELECTION=$(~/.config/quickshell/CripertoShell/scripts/qs-slurp)
+    SELECTION=$(~/.config/quickshell/CripertoShell/scripts/cli/qs-slurp)
 
     if [ -z "$SELECTION" ]; then
         exit 0
