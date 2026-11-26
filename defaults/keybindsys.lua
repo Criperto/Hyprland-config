@@ -7,7 +7,7 @@ local sys_prog = {
 	qsreload = "qs-reload",
 	overview = "qs -c CripertoShell ipc call overview toggle",
 	menu = "qs -c CripertoShell ipc call panel launcher",
-	generalMenu = "bash ~/.config/quickshell/CripertoShell/scripts/runtime/general-menu.sh",
+	generalMenu = "qs-menu",
 	clipboard = "qs -c CripertoShell ipc call panel clipboard",
 	mixer = "qs -c CripertoShell ipc call mixer open",
 	configApp = "qs -c CripertoShell ipc call configApp toggle",
@@ -20,11 +20,11 @@ local sys_prog = {
 	screenshotcut = "bash ~/.config/hypr/scripts/screenshot.sh --area",
 	screenrecord = "bash ~/.config/hypr/scripts/record-toggle.sh",
 	screenrecord_region = "bash ~/.config/hypr/scripts/record-toggle.sh --region",
-	quickFileManager = "bash ~/.config/quickshell/CripertoShell/scripts/runtime/file-explorer.sh",
+	quickFileManager = "qs-files",
 	lock = "loginctl lock-session",
-	config = "bash ~/.config/quickshell/CripertoShell/scripts/runtime/general-menu.sh show_config_hyprland",
+	config = "qs-menu show_config_hyprland",
 	quickTerminal = [[CUSTOM_FORMAT="f" CUSTOM_EXEC_CMD='sh -c "$1 &"' CUSTOM_PLACEHOLDER="Ejecutar..." CUSTOM_ICON="terminal.svg" qs-helper custom-launcher]],
-	viewer = "env -u QS_CONFIG_NAME QML_IMPORT_PATH=\"$HOME/.config/quickshell:$HOME/.config\" qs -p ~/.config/quickshell/CripertoShell/shortcuts_viewer/shortcuts-viewer.qml",
+	viewer = "qs-shortcuts",
 	sidepanel = "qs -c CripertoShell ipc call panel sidepanelToggle",
 }
 
