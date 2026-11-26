@@ -14,7 +14,7 @@ local sys_prog = {
 	gameoverlay = "qs -c CripertoShell ipc call gameOverlay toggle",
 	wallpaper = "qs -c CripertoShell ipc call wallpaper toggle",
 	emojiPicker = "qs -c CripertoShell ipc call panel emoji",
-	wlogout = "env -u QS_CONFIG_NAME QML_IMPORT_PATH=\"$HOME/.config/quickshell:$HOME/.config\" qs -p ~/.config/quickshell/CripertoShell/modules/wlogout/shell.qml",
+	wlogout = "qs-wlogout",
 	wallpaperSearcher = "qs -c CripertoShell ipc call panel sidepanelWallpapers",
 	screenshot = "bash ~/.config/hypr/scripts/screenshot.sh",
 	screenshotcut = "bash ~/.config/hypr/scripts/screenshot.sh --area",
