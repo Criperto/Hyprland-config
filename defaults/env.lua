@@ -43,7 +43,7 @@ hl.env("XDG_SESSION_DESKTOP", "Hyprland")
 hl.env("XDG_MENU_PREFIX",     "arch-")
 hl.env("GTK_USE_PORTAL",      "1")
 
-hl.env("SUDO_ASKPASS", os.getenv("HOME") .. "/.config/quickshell/CripertoShell/modules/polkit/asksudo")
+hl.env("SUDO_ASKPASS", os.getenv("HOME") .. "/.local/bin/qs-asksudo")
 hl.env("QML_IMPORT_PATH", os.getenv("HOME") .. "/.config/quickshell:" .. os.getenv("HOME") .. "/.config")
 -- hl.env("QSG_NO_VSYNC", "1")
 
