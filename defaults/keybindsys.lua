@@ -197,6 +197,9 @@ end)
 hl.exec_cmd("hyprctl keyword bindrn ', Alt_L, exec, qs -c CripertoShell ipc call tabcycle release'")
 hl.exec_cmd("hyprctl keyword bindrn ', Alt_R, exec, qs -c CripertoShell ipc call tabcycle release'")
 
+-- CapsLock release: notifica a OsdManager para leer LED de CapsLock sin polling continuo.
+hl.exec_cmd("hyprctl keyword bindrnl ', Caps_Lock, exec, qs -c CripertoShell ipc call osd checkCapsLock'")
+
 -- Super press/release: notifica a Quickshell para mostrar números de workspaces al mantener SUPER
 -- Usa echo (builtin, ~1ms) → $XDG_RUNTIME_DIR (fallback /dev/shm por usuario) en vez de qs ipc call (~44ms).
 -- Quickshell detecta el cambio vía FileView+inotify (cero subprocesos).
