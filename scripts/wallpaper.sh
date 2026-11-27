@@ -1,1 +1,1 @@
-../../quickshell/CripertoShell/scripts/wallpaper.sh
+../../quickshell/CripertoShell/scripts/runtime/wallpaper.sh
