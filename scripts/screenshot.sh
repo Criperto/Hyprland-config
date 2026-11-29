@@ -45,14 +45,20 @@ _load_i18n() {
     fi
 }
 
-# Resolver directorio de destino desde cripertoshell/general.conf (default: $XDG_PICTURES_DIR/screenshots)
+# Resolver directorio de destino desde cripertoshell/general.conf (default: $XDG_PICTURES_DIR/<carpeta localizada>)
 _resolve_screenshot_dir() {
     local conf="$XDG_CFG/cripertoshell/general.conf"
     local raw=""
     if [ -f "$conf" ]; then
         raw=$(grep -E '^[[:space:]]*screenshotDir[[:space:]]*=' "$conf" 2>/dev/null | head -n1 | cut -d'=' -f2- | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' -e 's/^["'\'']//' -e 's/["'\'']$//')
     fi
-    [ -z "$raw" ] && raw='$XDG_PICTURES_DIR/screenshots'
+    if [ -z "$raw" ]; then
+        _load_i18n
+        local folder
+        folder=$(qs_t "config.general.default_screenshot_folder" 2>/dev/null)
+        { [ -z "$folder" ] || [ "$folder" = "config.general.default_screenshot_folder" ]; } && folder="Screenshots"
+        raw="\$XDG_PICTURES_DIR/$folder"
+    fi
 
     local pics_dir=""
     if command -v xdg-user-dir >/dev/null 2>&1; then

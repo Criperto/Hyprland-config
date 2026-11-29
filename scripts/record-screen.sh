@@ -100,10 +100,10 @@ CODEC_HD=$(read_config_val "codecHd")
 [ -z "$CODEC_HD" ] && CODEC_HD="libopus"
 
 VIDEO_CODEC_NORMAL=$(read_config_val "videoCodecNormal")
-[ -z "$VIDEO_CODEC_NORMAL" ] && VIDEO_CODEC_NORMAL="h264_vaapi"
+[ -z "$VIDEO_CODEC_NORMAL" ] && VIDEO_CODEC_NORMAL="auto"
 
 VIDEO_CODEC_HD=$(read_config_val "videoCodecHd")
-[ -z "$VIDEO_CODEC_HD" ] && VIDEO_CODEC_HD="h264_vaapi"
+[ -z "$VIDEO_CODEC_HD" ] && VIDEO_CODEC_HD="auto"
 
 _parse_video_bitrate() {
     local val="$1"
@@ -124,10 +124,10 @@ _parse_video_bitrate() {
 VIDEO_BITRATE_HD=$(_parse_video_bitrate "$(read_config_val "videoBitrateHd")")
 
 RECORDER_NORMAL=$(read_config_val "recorderNormal")
-[ -z "$RECORDER_NORMAL" ] && RECORDER_NORMAL="wf-recorder"
+[ -z "$RECORDER_NORMAL" ] && RECORDER_NORMAL="auto"
 
 RECORDER_HD=$(read_config_val "recorderHd")
-[ -z "$RECORDER_HD" ] && RECORDER_HD="gpu-screen-recorder"
+[ -z "$RECORDER_HD" ] && RECORDER_HD="auto"
 
 AUDIO_SINK=$(read_config_val "audioSink")
 [ -z "$AUDIO_SINK" ] && AUDIO_SINK="default"
@@ -145,7 +145,13 @@ FPS_VALUE=$(read_config_val "fpsValue")
 HIGH=0
 NO_AUDIO=0
 USE_MIC=0
-OUTDIR="$VIDEOS_DIR/screenrecord"
+_I18N_LIB="${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/CripertoShell/scripts/lib/i18n.sh"
+# shellcheck disable=SC1090
+[ -f "$_I18N_LIB" ] && source "$_I18N_LIB" 2>/dev/null
+declare -f qs_t >/dev/null 2>&1 || qs_t() { echo "$1"; }
+_REC_FOLDER=$(qs_t "config.recording.default_recording_folder" 2>/dev/null)
+{ [ -z "$_REC_FOLDER" ] || [ "$_REC_FOLDER" = "config.recording.default_recording_folder" ]; } && _REC_FOLDER="Screen recordings"
+OUTDIR="$VIDEOS_DIR/$_REC_FOLDER"
 
 # If not run from interactive terminal OR run with no arguments, load toggles from config
 if [ ! -t 0 ] || [ $# -eq 0 ]; then
@@ -168,6 +174,7 @@ fi
 # Expand OUTDIR
 OUTDIR=$(expand_path "$OUTDIR")
 
+ORIG_ARGS=("$@")
 MIC_VOL=80
 MIC_DEV="$AUDIO_SOURCE"
 _POSITIONAL_DIR_SET=""
@@ -281,15 +288,71 @@ _detect_vaapi_device() {
             echo "$d"; return
         fi
     done
-    echo "/dev/dri/renderD128"
+    echo ""
 }
 
 # Detecta si un codec VAAPI es realmente soportado por el hardware y driver
 _has_vaapi_codec() {
     local codec="$1"
     local dev
-    dev=$(_detect_vaapi_device)
-    ffmpeg -y -f lavfi -i color=c=black:s=192x192 -frames:v 1 -init_hw_device vaapi=va:"$dev" -filter_hw_device va -vf format=nv12,hwupload -c:v "$codec" -f null - &>/dev/null
+    dev="${VAAPI_DEV:-$(_detect_vaapi_device)}"
+    [ -n "$dev" ] || return 1
+    ffmpeg -nostdin -y -f lavfi -i color=c=black:s=256x256 -frames:v 1 -init_hw_device vaapi=va:"$dev" -filter_hw_device va -vf format=nv12,hwupload -c:v "$codec" -f null - &>/dev/null
+}
+
+# ── Perfil autodetectado (hardware/recorders) ──
+PROFILE_SCRIPT="${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/CripertoShell/scripts/runtime/detect-recording-profile.sh"
+P_isVm=0; P_hasWf=0; P_hasGsr=0; P_gsrUsable=0
+P_recorderNormal="wf-recorder"; P_videoCodecNormal="libx264"
+P_recorderHd="wf-recorder";     P_videoCodecHd="libx264"
+if [ -x "$PROFILE_SCRIPT" ] || [ -f "$PROFILE_SCRIPT" ]; then
+    while IFS='=' read -r _k _v; do
+        case "$_k" in
+            isVm|hasWf|hasGsr|gsrUsable|recorderNormal|videoCodecNormal|recorderHd|videoCodecHd)
+                printf -v "P_$_k" '%s' "$_v" ;;
+        esac
+    done < <(bash "$PROFILE_SCRIPT" 2>/dev/null)
+    unset _k _v
+else
+    command -v systemd-detect-virt &>/dev/null && systemd-detect-virt -q 2>/dev/null && P_isVm=1
+    command -v wf-recorder &>/dev/null && P_hasWf=1
+    command -v gpu-screen-recorder &>/dev/null && P_hasGsr=1
+fi
+
+# ── Reporte de fallos (CLI + log persistente + notificación) ──
+REC_LOG_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/qs-recording"
+REC_LOG_FILE="$REC_LOG_DIR/last-error.log"
+MUX_LOG=$(mktemp)
+trap 'rm -f "$MUX_LOG" "$REC_OUTPUT_TMP"' EXIT
+REC_CMD_STR=""
+
+_report_failure() {
+    # $1 = mensaje corto, $2 = archivo con la salida real del programa
+    local msg="$1" outfile="$2" detail=""
+    [ -n "$outfile" ] && [ -s "$outfile" ] && detail=$(tail -n 40 "$outfile")
+    mkdir -p "$REC_LOG_DIR" 2>/dev/null
+    {
+        echo "=== $(date '+%F %T') — $msg ==="
+        [ -n "$REC_CMD_STR" ] && echo "Comando: $REC_CMD_STR"
+        echo "Recorder=$RECORDER codec=$VIDEO_CODEC vm=$P_isVm vaapi=${VAAPI_DEV:-none}"
+        echo "--- salida del programa ---"
+        echo "${detail:-(sin salida)}"
+        echo
+    } >> "$REC_LOG_FILE"
+    echo "Error: $msg" >&2
+    [ -n "$REC_CMD_STR" ] && echo "Comando: $REC_CMD_STR" >&2
+    if [ -n "$detail" ]; then
+        echo "--- Salida del programa ---" >&2
+        echo "$detail" >&2
+        echo "---------------------------" >&2
+    fi
+    echo "Log: $REC_LOG_FILE" >&2
+    if command -v notify-send &>/dev/null; then
+        local title
+        title=$(qs_t "applets.recording.error_title" 2>/dev/null)
+        { [ -z "$title" ] || [ "$title" = "applets.recording.error_title" ]; } && title="Recording failed"
+        notify-send -u critical -a "Recording" "$title" "$RECORDER ($VIDEO_CODEC): $(echo "${detail:-$msg}" | tail -n 6)" 2>/dev/null
+    fi
 }
 
 # Sube el volumen de captura ALSA en cualquier tarjeta que lo tenga en 0%.
@@ -342,6 +405,19 @@ else
     RECORDER="$RECORDER_NORMAL"
 fi
 
+# Resolver "auto" y descartar recorders inviables (VM sin GPU real, no instalado)
+[ -n "${QS_REC_FORCE_RECORDER:-}" ] && RECORDER="$QS_REC_FORCE_RECORDER"
+if [ "$RECORDER" = "auto" ] || [ -z "$RECORDER" ]; then
+    if [ "$HIGH" -eq 1 ]; then RECORDER="$P_recorderHd"; else RECORDER="$P_recorderNormal"; fi
+fi
+if [ "$RECORDER" = "gpu-screen-recorder" ] && [ "$P_gsrUsable" -ne 1 ] && [ "$P_hasWf" -eq 1 ]; then
+    echo "Warning: gpu-screen-recorder no es utilizable en este sistema (VM/sin codecs de hardware); uso wf-recorder."
+    RECORDER="wf-recorder"
+elif [ "$RECORDER" = "wf-recorder" ] && [ "$P_hasWf" -ne 1 ] && [ "$P_gsrUsable" -eq 1 ]; then
+    echo "Warning: wf-recorder no está instalado; uso gpu-screen-recorder."
+    RECORDER="gpu-screen-recorder"
+fi
+
 for _cmd in "$RECORDER" wf-recorder ffmpeg ffprobe pactl jq; do
     _ensure_cmd "$_cmd" || exit 1
 done
@@ -355,7 +431,7 @@ TIMESTAMP="$(date +%Y-%m-%d_%H-%M-%S)"
 VIDEO_TMP=""
 DESK_TMP=""
 MIC_TMP=""
-GSR_OUTPUT_TMP=""
+REC_OUTPUT_TMP=""
 if [ "$HIGH" -eq 1 ]; then
     AUDIO_CODEC="$CODEC_HD"
     AUDIO_BITRATE="160k"
@@ -404,9 +480,26 @@ if [ "$RECORDER" = "gpu-screen-recorder" ]; then
 fi
 
 # Resolver/Mapear codec para wf-recorder si aplica
+VAAPI_DEV=$(_detect_vaapi_device)
 if [ "$RECORDER" = "wf-recorder" ]; then
+    if [ "$VIDEO_CODEC" = "auto" ] || [ -z "$VIDEO_CODEC" ]; then
+        if [ "$HIGH" -eq 1 ]; then VIDEO_CODEC="$P_videoCodecHd"; else VIDEO_CODEC="$P_videoCodecNormal"; fi
+        # El perfil pudo resolver para gpu-screen-recorder; traducir a un códec de wf-recorder
+        case "$VIDEO_CODEC" in
+            h264_vaapi|hevc_vaapi|av1_vaapi|libx264|libx265) ;;
+            hevc*) VIDEO_CODEC="hevc_vaapi" ;;
+            *)     VIDEO_CODEC="h264_vaapi" ;;
+        esac
+    fi
     case "$VIDEO_CODEC" in
-        h264_vaapi|hevc_vaapi|av1_vaapi|libx264|libx265) ;;
+        h264_vaapi|hevc_vaapi|av1_vaapi)
+            if ! _has_vaapi_codec "$VIDEO_CODEC"; then
+                _fb="libx264"
+                [ "$VIDEO_CODEC" = "hevc_vaapi" ] && _fb="libx265"
+                echo "Warning: $VIDEO_CODEC no es soportado por este hardware/driver; uso $_fb (CPU)."
+                VIDEO_CODEC="$_fb"
+            fi ;;
+        libx264|libx265) ;;
         h264|h264_nvidia|h264_vulkan|auto|vp8|vp9)
             if _has_vaapi_codec "h264_vaapi"; then
                 VIDEO_CODEC="h264_vaapi"
@@ -424,8 +517,10 @@ if [ "$RECORDER" = "wf-recorder" ]; then
         av1|av1_nvidia|av1_vulkan|av1_hdr|av1_10bit)
             if _has_vaapi_codec "av1_vaapi"; then
                 VIDEO_CODEC="av1_vaapi"
-            else
+            elif _has_vaapi_codec "h264_vaapi"; then
                 VIDEO_CODEC="h264_vaapi"
+            else
+                VIDEO_CODEC="libx264"
             fi
             ;;
         *)
@@ -694,12 +789,14 @@ _start_segment() {
 
         local gsr_source_args=( -w "$MONITOR_NAME" )
 
-        GSR_OUTPUT_TMP=$(mktemp)
+        [ -n "$REC_OUTPUT_TMP" ] && [ -f "$REC_OUTPUT_TMP" ] || REC_OUTPUT_TMP=$(mktemp)
+        local gsr_cmd=( gpu-screen-recorder "${gsr_source_args[@]}" -f "$FPS" -k "$GSR_CODEC" )
         if [ "$HIGH" -eq 1 ] && [ -n "$VIDEO_BITRATE_HD" ] && [ "$VIDEO_BITRATE_HD" -gt 0 ] 2>/dev/null; then
-            gpu-screen-recorder "${gsr_source_args[@]}" -f "$FPS" -k "$GSR_CODEC" -bm cbr -q "${VIDEO_BITRATE_HD}" "${gsr_audio_args[@]}" -o "$VIDEO_TMP" > "$GSR_OUTPUT_TMP" 2>&1 &
-        else
-            gpu-screen-recorder "${gsr_source_args[@]}" -f "$FPS" -k "$GSR_CODEC" "${gsr_audio_args[@]}" -o "$VIDEO_TMP" > "$GSR_OUTPUT_TMP" 2>&1 &
+            gsr_cmd+=( -bm cbr -q "${VIDEO_BITRATE_HD}" )
         fi
+        gsr_cmd+=( "${gsr_audio_args[@]}" -o "$VIDEO_TMP" )
+        printf -v REC_CMD_STR '%q ' "${gsr_cmd[@]}"
+        "${gsr_cmd[@]}" > "$REC_OUTPUT_TMP" 2>&1 &
         WF_PID=$!
         AUDIO_PID=""
         MIC_PID=""
@@ -719,11 +816,23 @@ _start_segment() {
             fi
         fi
 
-        if [ -n "$BITRATE_PARAM" ]; then
-            wf-recorder "${wfr_out_arg[@]}" "${audio_arg[@]}" -c "$VIDEO_CODEC" $BITRATE_PARAM -d "$VAAPI_DEV" -r "$FPS" -f "$VIDEO_TMP" &>/dev/null &
-        else
-            wf-recorder "${wfr_out_arg[@]}" "${audio_arg[@]}" -c "$VIDEO_CODEC" -d "$VAAPI_DEV" -r "$FPS" -f "$VIDEO_TMP" &>/dev/null &
-        fi
+        local wf_codec="$VIDEO_CODEC"
+        case "$wf_codec" in
+            h264_vaapi|hevc_vaapi|av1_vaapi|libx264|libx265) ;;
+            *) wf_codec="libx264" ;;
+        esac
+        local wf_cmd=( wf-recorder "${wfr_out_arg[@]}" "${audio_arg[@]}" -c "$wf_codec" )
+        [ -n "$BITRATE_PARAM" ] && wf_cmd+=( $BITRATE_PARAM )
+        # -d (dispositivo VAAPI) solo aplica a códecs VAAPI; con CPU rompe el arranque
+        case "$wf_codec" in
+            *_vaapi) [ -n "$VAAPI_DEV" ] && wf_cmd+=( -d "$VAAPI_DEV" ) ;;
+        esac
+        # En VM la copia por dmabuf suele fallar
+        [ "$P_isVm" -eq 1 ] && wf_cmd+=( --no-dmabuf )
+        wf_cmd+=( -r "$FPS" -f "$VIDEO_TMP" )
+        printf -v REC_CMD_STR '%q ' "${wf_cmd[@]}"
+        [ -n "$REC_OUTPUT_TMP" ] && [ -f "$REC_OUTPUT_TMP" ] || REC_OUTPUT_TMP=$(mktemp)
+        "${wf_cmd[@]}" > "$REC_OUTPUT_TMP" 2>&1 &
         WF_PID=$!
 
         # Audio escritorio (ahora integrado en wf-recorder, por lo que AUDIO_PID="" y DESK_TMP no se usa)
@@ -734,13 +843,14 @@ _start_segment() {
         if [ "$USE_MIC" -eq 1 ] && [ -n "$MIC_SOURCE" ]; then
             [ "$SEG" -eq 0 ] && _fix_mic_volume
             ffmpeg -nostdin -f pulse -use_wallclock_as_timestamps 1 -i "$MIC_SOURCE" \
-                   -c:a pcm_s16le "$MIC_TMP" -y </dev/null &>/dev/null &
+                   -c:a pcm_s16le "$MIC_TMP" -y </dev/null 2>"${MIC_TMP}.log" &
             MIC_PID=$!
             sleep 0.3
             if ! kill -0 "$MIC_PID" 2>/dev/null; then
                 MIC_PID=""
                 if [ "$SEG" -eq 0 ]; then
                     echo "Warning: ffmpeg pulse no pudo abrir el micrófono ($MIC_SOURCE); continúo sin -mic."
+                    [ -s "${MIC_TMP}.log" ] && { echo "--- ffmpeg (mic) ---"; tail -n 10 "${MIC_TMP}.log"; echo "--------------------"; }
                     USE_MIC=0
                     MIC_REASON="fallback: ffmpeg pulse no abrió"
                 fi
@@ -818,14 +928,19 @@ _start_segment
 # Verificar arranque real
 sleep 0.5
 if [ -z "$WF_PID" ] || ! kill -0 "$WF_PID" 2>/dev/null; then
-    echo "Error: El grabador de video ($RECORDER) no pudo arrancar."
-    if [ -f "$GSR_OUTPUT_TMP" ] && [ -s "$GSR_OUTPUT_TMP" ]; then
-        echo "--- Salida del grabador ---"
-        cat "$GSR_OUTPUT_TMP"
-        echo "----------------------------"
-    fi
+    _report_failure "El grabador de video ($RECORDER) no pudo arrancar." "$REC_OUTPUT_TMP"
     _restore_mic_volume
-    rm -f "$STATUS_FILE" "$PID_FILE" "$GSR_OUTPUT_TMP"
+    rm -f "$STATUS_FILE" "$PID_FILE"
+    if [ "$RECORDER" = "gpu-screen-recorder" ] && [ -z "${QS_REC_FORCE_RECORDER:-}" ] && command -v wf-recorder &>/dev/null; then
+        echo "Reintentando con wf-recorder (software/VAAPI)..."
+        rm -f "$REC_OUTPUT_TMP"
+        if [ -n "$TTY_FD" ]; then
+            [ -n "$_TTY_SETTINGS" ] && stty "$_TTY_SETTINGS" <&3 2>/dev/null
+            exec 3>&-
+        fi
+        QS_REC_FORCE_RECORDER="wf-recorder" exec bash "$0" "${ORIG_ARGS[@]}"
+    fi
+    rm -f "$REC_OUTPUT_TMP"
     exit 1
 fi
 
@@ -888,7 +1003,7 @@ _concat_parts() {
         rm -f "$list"
         return 1
     fi
-    ffmpeg -nostdin -y -f concat -safe 0 -i "$list" -c copy "$out" </dev/null &>/dev/null
+    ffmpeg -nostdin -hide_banner -loglevel error -y -f concat -safe 0 -i "$list" -c copy "$out" </dev/null 2>>"$MUX_LOG"
     local rc=$?
     rm -f "$list"
     return $rc
@@ -925,10 +1040,10 @@ cleanup() {
     _restore_mic_volume
 
     # Señal inmediata de "grabación terminada" — el mux viene después
-    rm -f "$STATUS_FILE" "$PID_FILE" "$GSR_OUTPUT_TMP"
+    rm -f "$STATUS_FILE" "$PID_FILE"
 
     if [ "${#VIDEO_PARTS[@]}" -eq 0 ]; then
-        echo "Error: Sin segmentos válidos de video."
+        _report_failure "Sin segmentos válidos de video (el grabador terminó sin generar archivo)." "$REC_OUTPUT_TMP"
         exit 1
     fi
 
@@ -939,7 +1054,7 @@ cleanup() {
     fi
     _concat_parts "$master_v" "${VIDEO_PARTS[@]}"
     if [ $? -ne 0 ]; then
-        echo "Error al concatenar los segmentos de video."
+        REC_CMD_STR=""; _report_failure "Error al concatenar los segmentos de video." "$MUX_LOG"
         echo "Warning: Los segmentos temporales se conservan en: $OUTDIR"
         exit 1
     fi
@@ -969,21 +1084,21 @@ cleanup() {
 
         if [ "$actual_audio_count" -eq 2 ]; then
             echo "Mezclando pistas de audio de gpu-screen-recorder (escritorio + micrófono)..."
-            ffmpeg -nostdin -y -i "$master_v" \
+            ffmpeg -nostdin -hide_banner -loglevel error -y -i "$master_v" \
                 -filter_complex "[0:a:0][0:a:1]amix=inputs=2:duration=longest:dropout_transition=0[aout]" \
                 -map 0:v -map "[aout]" \
                 -c:v copy -c:a "$AUDIO_CODEC" -b:a "$AUDIO_BITRATE" \
-                "$OUTPUT" </dev/null &>/dev/null || mux_err=1
+                "$OUTPUT" </dev/null 2>>"$MUX_LOG" || mux_err=1
         elif [ "$actual_audio_count" -eq 1 ]; then
             echo "Procesando pista de audio de gpu-screen-recorder..."
-            ffmpeg -nostdin -y -i "$master_v" \
+            ffmpeg -nostdin -hide_banner -loglevel error -y -i "$master_v" \
                 -map 0:v -map 0:a:0 \
                 -c:v copy -c:a "$AUDIO_CODEC" -b:a "$AUDIO_BITRATE" \
-                "$OUTPUT" </dev/null &>/dev/null || mux_err=1
+                "$OUTPUT" </dev/null 2>>"$MUX_LOG" || mux_err=1
         else
             echo "Guardando solo video de gpu-screen-recorder..."
-            ffmpeg -nostdin -y -i "$master_v" \
-                -c:v copy -an "$OUTPUT" </dev/null &>/dev/null || mux_err=1
+            ffmpeg -nostdin -hide_banner -loglevel error -y -i "$master_v" \
+                -c:v copy -an "$OUTPUT" </dev/null 2>>"$MUX_LOG" || mux_err=1
         fi
     else
         # Mux para wf-recorder (usando master_v que ya contiene audio de escritorio si se grabó con -a)
@@ -998,29 +1113,29 @@ cleanup() {
         if [ "$actual_audio_count" -gt 0 ]; then
             if [ "$has_mic" -eq 1 ]; then
                 echo "Mezclando audio de escritorio (integrado) + micrófono..."
-                ffmpeg -nostdin -y -i "$master_v" -i "$master_m" \
+                ffmpeg -nostdin -hide_banner -loglevel error -y -i "$master_v" -i "$master_m" \
                     -filter_complex "[0:a:0][1:a:0]amix=inputs=2:duration=longest:dropout_transition=0[aout]" \
                     -map 0:v -map "[aout]" \
                     -c:v copy -c:a "$AUDIO_CODEC" -b:a "$AUDIO_BITRATE" \
-                    "$OUTPUT" </dev/null &>/dev/null || mux_err=1
+                    "$OUTPUT" </dev/null 2>>"$MUX_LOG" || mux_err=1
             else
                 echo "Procesando audio de escritorio integrado..."
-                ffmpeg -nostdin -y -i "$master_v" \
+                ffmpeg -nostdin -hide_banner -loglevel error -y -i "$master_v" \
                     -map 0:v -map 0:a:0 \
                     -c:v copy -c:a "$AUDIO_CODEC" -b:a "$AUDIO_BITRATE" \
-                    "$OUTPUT" </dev/null &>/dev/null || mux_err=1
+                    "$OUTPUT" </dev/null 2>>"$MUX_LOG" || mux_err=1
             fi
         else
             if [ "$has_mic" -eq 1 ]; then
                 echo "Combinando video + micrófono..."
-                ffmpeg -nostdin -y -i "$master_v" -i "$master_m" \
+                ffmpeg -nostdin -hide_banner -loglevel error -y -i "$master_v" -i "$master_m" \
                     -map 0:v -map 1:a \
                     -c:v copy -c:a "$AUDIO_CODEC" -b:a "$AUDIO_BITRATE" \
-                    "$OUTPUT" </dev/null &>/dev/null || mux_err=1
+                    "$OUTPUT" </dev/null 2>>"$MUX_LOG" || mux_err=1
             else
                 echo "Guardando solo video..."
-                ffmpeg -nostdin -y -i "$master_v" \
-                    -c:v copy -an "$OUTPUT" </dev/null &>/dev/null || mux_err=1
+                ffmpeg -nostdin -hide_banner -loglevel error -y -i "$master_v" \
+                    -c:v copy -an "$OUTPUT" </dev/null 2>>"$MUX_LOG" || mux_err=1
             fi
         fi
     fi
@@ -1094,7 +1209,7 @@ cleanup() {
 
         exit 0
     else
-        echo "Error: Error al procesar o guardar el archivo final."
+        REC_CMD_STR=""; _report_failure "Error al procesar o guardar el archivo final." "$MUX_LOG"
         rm -f "$OUTPUT"
         echo "Warning: Los archivos temporales y masters no se borraron para permitir su recuperación:"
         [ -n "$master_v" ] && [ -f "$master_v" ] && echo "  - Video master: $master_v"
