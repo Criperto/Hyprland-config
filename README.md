@@ -17,7 +17,7 @@ Este repositorio contiene la configuración modular de **Hyprland** en Lua (`hyp
 
 - **`hyprland.lua`**: Punto de entrada que carga cada módulo priorizando overrides locales en `local/<módulo>.local.lua` (ignorados por Git) con fallback automático a `defaults/<módulo>.lua`.
 - **`defaults/` (`.lua`):** `theme.lua`, `windows.lua`, `input.lua`, `env.lua`, `keybindsys.lua`, `keybinduser.lua`, `autostart.lua`, `perm.lua`, `devices.lua` y `gamemode.lua`.
-- **`conf/`:** Configuración auxiliar (`hypridle.conf` y `hyprsunset.conf`).
+- **`conf/`:** Configuración auxiliar (`hypridle.conf`). `hyprsunset.conf` vive en la raíz (ruta por defecto de hyprsunset).
 - **`scripts/`:** Utilidades para capturas (`screenshot.sh`), grabación de pantalla (`record-screen.sh`, `record-toggle.sh`), brillo/gamma (`check_gamma.sh`), audio (`audio-step.sh`) y fondo (`wallpaper.sh`).
 
 ### Licencia
