@@ -4,7 +4,9 @@ local/
 *.local.lua
 user_settings.lua
 
-# Archivos de monitores/legacy generados localmente
+# Archivos locales/generados en runtime (hyprsunset v0.4.0 lee la raíz por defecto)
+/hyprsunset.conf
+conf/hyprsunset.conf
 monitors.lua
 workspaces.lua
 monitors.conf

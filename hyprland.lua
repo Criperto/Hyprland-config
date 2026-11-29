@@ -33,6 +33,28 @@ local function _load_mod(name, optional)
 	return false
 end
 
+local function _ensure_default_file(dst_rel, src_rel)
+	local dst = hypr_dir .. "/" .. dst_rel
+	local f = io.open(dst, "r")
+	if f then
+		f:close()
+		return
+	end
+	local sf = io.open(hypr_dir .. "/" .. src_rel, "rb")
+	if not sf then
+		return
+	end
+	local data = sf:read("*all")
+	sf:close()
+	local df = io.open(dst, "wb")
+	if df then
+		df:write(data)
+		df:close()
+	end
+end
+
+_ensure_default_file("hyprsunset.conf", "defaults/hyprsunset.conf")
+
 _load_mod("monitors", true)
 _load_mod("workspaces", true)
 _load_mod("autostart", false)
