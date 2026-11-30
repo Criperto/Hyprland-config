@@ -194,11 +194,11 @@ end)
 
 -- Alt release (liberación) sobre Alt_L/Alt_R: notifica al singleton TabCycle
 -- para cerrar overview + reset state. Al estar a nivel raíz se re-registra en cada reload.
-hl.exec_cmd("hyprctl keyword bindrn ', Alt_L, exec, qs -c CripertoShell ipc call tabcycle release'")
-hl.exec_cmd("hyprctl keyword bindrn ', Alt_R, exec, qs -c CripertoShell ipc call tabcycle release'")
+hl.bind("Alt_L", hl.dsp.exec_cmd("qs -c CripertoShell ipc call tabcycle release"), { release = true, non_consuming = true })
+hl.bind("Alt_R", hl.dsp.exec_cmd("qs -c CripertoShell ipc call tabcycle release"), { release = true, non_consuming = true })
 
 -- CapsLock release: notifica a OsdManager para leer LED de CapsLock sin polling continuo.
-hl.exec_cmd("hyprctl keyword bindrnl ', Caps_Lock, exec, qs -c CripertoShell ipc call osd checkCapsLock'")
+hl.bind("CAPS + Caps_Lock", hl.dsp.exec_cmd("qs -c CripertoShell ipc call osd checkCapsLock"), { release = true, non_consuming = true, locked = true })
 
 -- Super press/release: notifica a Quickshell para mostrar números de workspaces al mantener SUPER
 -- Usa echo (builtin, ~1ms) → $XDG_RUNTIME_DIR (fallback /dev/shm por usuario) en vez de qs ipc call (~44ms).
