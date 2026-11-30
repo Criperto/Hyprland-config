@@ -110,15 +110,13 @@ local has_nvidia_vulkan = gpu.nvidia and _any_exists({
 local use_vulkan = has_amd_vulkan or has_intel_vulkan or (has_nvidia_vulkan and not gpu.amd and not gpu.intel)
 hl.env("QSG_RHI_BACKEND", use_vulkan and "vulkan" or "opengl")
 
--- Aceleración y compatibilidad Wayland específica para NVIDIA
-if gpu.nvidia then
+-- Aceleración y compatibilidad Wayland específica para NVIDIA (solo GPU única/primaria;
+-- en laptops híbridas Optimus AMD/Intel + NVIDIA evita romper la iGPU)
+if gpu.nvidia and not gpu.amd and not gpu.intel then
 	hl.env("LIBVA_DRIVER_NAME", "nvidia")
 	hl.env("__GLX_VENDOR_LIBRARY_NAME", "nvidia")
 	hl.env("NVD_BACKEND", "direct")
-	-- GBM_BACKEND solo si NVIDIA es la única GPU (evita romper laptops híbridas Optimus)
-	if not gpu.amd and not gpu.intel then
-		hl.env("GBM_BACKEND", "nvidia-drm")
-	end
+	hl.env("GBM_BACKEND", "nvidia-drm")
 end
 
 -- Backends de aplicaciones (con fallback a XWayland cuando corresponde)
