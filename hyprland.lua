@@ -28,13 +28,18 @@ local function _load_file(path, optional)
 end
 
 -- Carga exclusiva: prioriza local/*.local.lua o cae a defaults/*.lua (monitors, workspaces, autostart, binds)
+-- Los overrides locales siempre se ejecutan protegidos con pcall para que un error de usuario
+-- en local/*.local.lua nunca rompa el arranque ni impida cargar defaults/*.lua.
 local function _load_mod(name, optional)
-	local candidates = {
-		hypr_dir .. "/local/" .. name .. ".local.lua",
+	local local_path = hypr_dir .. "/local/" .. name .. ".local.lua"
+	if _load_file(local_path, true) then
+		return true
+	end
+	local fallbacks = {
 		hypr_dir .. "/defaults/" .. name .. ".lua",
 		hypr_dir .. "/" .. name .. ".lua",
 	}
-	for _, path in ipairs(candidates) do
+	for _, path in ipairs(fallbacks) do
 		if _load_file(path, optional) then
 			return true
 		end
