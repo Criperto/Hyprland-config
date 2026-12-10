@@ -15,6 +15,8 @@ local sys_prog = {
 	wallpaper = "qs -c CripertoShell ipc call wallpaper toggle",
 	emojiPicker = "qs -c CripertoShell ipc call panel emoji",
 	wlogout = "qs-wlogout",
+	powerKey = "qs-wlogout --if-running action shutdown",
+	sleepKey = "qs-wlogout --if-running action suspend",
 	wallpaperSearcher = "qs -c CripertoShell ipc call panel sidepanelWallpapers",
 	screenshot = "bash ~/.config/hypr/scripts/screenshot.sh",
 	screenshotcut = "bash ~/.config/hypr/scripts/screenshot.sh --area",
@@ -63,6 +65,12 @@ hl.bind(mainMod .. " + CTRL + ALT + R", hl.dsp.exec_cmd(sys_prog.qsreload))
 hl.bind(mainMod .. " + SHIFT + RETURN", hl.dsp.exec_cmd(sys_prog.quickTerminal))
 --Name: "config.shortcuts.wlogout"
 hl.bind(mainMod .. " + Escape", hl.dsp.exec_cmd(sys_prog.wlogout))
+--Name: "config.shortcuts.power_key"
+hl.bind("XF86PowerOff", hl.dsp.exec_cmd(sys_prog.powerKey))
+--Name: "config.shortcuts.sleep_key"
+hl.bind("XF86Sleep", hl.dsp.exec_cmd(sys_prog.sleepKey))
+--Name: "config.shortcuts.suspend_key"
+hl.bind("XF86Suspend", hl.dsp.exec_cmd(sys_prog.sleepKey))
 --Name: "config.shortcuts.wallpaper_searcher"
 hl.bind(mainMod .. " + A", hl.dsp.exec_cmd(sys_prog.wallpaperSearcher))
 
