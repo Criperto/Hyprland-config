@@ -22,7 +22,7 @@ local sys_prog = {
 	screenshotcut = "bash ~/.config/hypr/scripts/screenshot.sh --area",
 	screenrecord = "bash ~/.config/hypr/scripts/record-toggle.sh",
 	screenrecord_region = "bash ~/.config/hypr/scripts/record-toggle.sh --region",
-	quickFileManager = "qs-files",
+	quickFileManager = "qs -c CripertoShell ipc call panel files",
 	lock = "loginctl lock-session",
 	config = "qs-menu show_config_hyprland",
 	quickTerminal = [[CUSTOM_FORMAT="f" CUSTOM_EXEC_CMD='sh -c "$1 &"' CUSTOM_PLACEHOLDER="Ejecutar..." CUSTOM_ICON="terminal.svg" qs-helper custom-launcher]],
