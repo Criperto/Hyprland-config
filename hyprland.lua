@@ -47,6 +47,8 @@ local function _load_mod(name, optional)
 	return false
 end
 
+local _unpack = table.unpack or unpack
+
 local function _make_layered_hook(field, key_fn, is_disabled_fn)
 	local orig = hl and hl[field] or nil
 	if type(orig) ~= "function" then
@@ -75,7 +77,7 @@ local function _make_layered_hook(field, key_fn, is_disabled_fn)
 		hl[field] = orig
 		for _, item in ipairs(queue) do
 			if not item.disabled then
-				local ok, err = pcall(orig, unpack(item.args, 1, item.n))
+				local ok, err = pcall(orig, _unpack(item.args, 1, item.n))
 				if not ok then
 					io.stderr:write("[hyprland.lua] " .. field .. " error in " .. mod_name .. ": " .. tostring(err) .. "\n")
 				end
@@ -104,12 +106,7 @@ local function _install_layered_hooks()
 		function(spec) return type(spec) == "table" and spec.disable == true end
 	))
 
-	-- Deduplica hl.animation por spec.leaf y hl.curve por nombre (soporta disable = true)
-	add(_make_layered_hook(
-		"animation",
-		function(spec) return type(spec) == "table" and spec.leaf or nil end,
-		function(spec) return type(spec) == "table" and spec.disable == true end
-	))
+	-- Deduplica hl.curve por nombre (debe flushearse ANTES que hl.animation) y hl.animation por spec.leaf
 	add(_make_layered_hook(
 		"curve",
 		function(name)
@@ -122,6 +119,11 @@ local function _install_layered_hooks()
 			return (type(spec) == "table" and spec.disable == true)
 				or (type(name) == "table" and name.disable == true)
 		end
+	))
+	add(_make_layered_hook(
+		"animation",
+		function(spec) return type(spec) == "table" and spec.leaf or nil end,
+		function(spec) return type(spec) == "table" and spec.disable == true end
 	))
 
 	-- Deduplica hl.gesture por (fingers, direction, mod) (soporta disable = true)
