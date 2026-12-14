@@ -48,7 +48,7 @@ STATUS_FILE="$CACHE_DIR/rec-status"
 PID_FILE="$CACHE_DIR/rec-pid"
 mkdir -p "$CACHE_DIR"
 
-export QML_IMPORT_PATH="${HOME}/.config/quickshell:${HOME}/.config${QML_IMPORT_PATH:+:$QML_IMPORT_PATH}"
+export QML_IMPORT_PATH="${XDG_CONFIG_HOME:-$HOME/.config}/quickshell:${XDG_CONFIG_HOME:-$HOME/.config}${QML_IMPORT_PATH:+:$QML_IMPORT_PATH}"
 
 read_config_val() {
     local key="$1"
@@ -250,31 +250,18 @@ _pkg_for() {
     esac
 }
 
-_install_pkg() {
-    local pkg="$1" pm has_tty=0 priv
-    pm=$(_detect_pm)
-    [ "$pm" = "unknown" ] && { echo "Error: No se encontró pacman/apt/dnf. Instalá '$pkg' manualmente."; return 1; }
-    { [ -t 0 ] || [ -t 1 ] || [ -t 2 ]; } && has_tty=1
-    [ "$has_tty" -eq 1 ] && priv="sudo" || priv="pkexec"
-    echo "Instalando '$pkg' con $pm (usando $priv)..."
-    case "$pm" in
-        pacman) $priv pacman -S --noconfirm "$pkg" ;;
-        apt)    $priv apt-get install -y "$pkg" ;;
-        dnf)    $priv dnf install -y "$pkg" ;;
-    esac
-}
-
 _ensure_cmd() {
     local cmd="$1"
     command -v "$cmd" &>/dev/null && return 0
-    echo "Warning: '$cmd' no encontrado."
     local pm pkg
     pm=$(_detect_pm)
     pkg=$(_pkg_for "$cmd" "$pm")
-    [ -z "$pkg" ] && { echo "Error: No sé qué paquete contiene '$cmd'. Instalalo manualmente."; return 1; }
-    _install_pkg "$pkg" || return 1
-    command -v "$cmd" &>/dev/null || { echo "Error: '$cmd' sigue sin encontrarse tras la instalación."; return 1; }
-    echo "OK: '$cmd' instalado."
+    if [ -n "$pkg" ]; then
+        echo "Error: '$cmd' no encontrado. Instalá '$pkg' manualmente." >&2
+    else
+        echo "Error: '$cmd' no encontrado. Instalalo manualmente." >&2
+    fi
+    return 1
 }
 
 # Detecta render node VAAPI usable (fallback renderD128)
@@ -418,7 +405,7 @@ elif [ "$RECORDER" = "wf-recorder" ] && [ "$P_hasWf" -ne 1 ] && [ "$P_gsrUsable"
     RECORDER="gpu-screen-recorder"
 fi
 
-for _cmd in "$RECORDER" wf-recorder ffmpeg ffprobe pactl jq; do
+for _cmd in "$RECORDER" ffmpeg ffprobe pactl jq; do
     _ensure_cmd "$_cmd" || exit 1
 done
 [ "$USE_MIC" -eq 1 ] && { _ensure_cmd arecord || exit 1; }
@@ -1076,7 +1063,7 @@ cleanup() {
     local mux_err=0
 
     # Mux final
-    if [ "$RECORDER" = "gpu-screen-recorder" ]; then
+    if [ "$EFFECTIVE_RECORDER" = "gpu-screen-recorder" ]; then
         local actual_audio_count=0
         if [ -f "$master_v" ]; then
             actual_audio_count=$(ffprobe -v error -select_streams a -show_entries stream=index -of csv=p=0 "$master_v" 2>/dev/null | wc -l || echo 0)
@@ -1156,7 +1143,7 @@ cleanup() {
         fi
 
         if [ "$notify_pref" = "true" ] && command -v notify-send &>/dev/null; then
-            source "$HOME/.config/quickshell/CripertoShell/scripts/lib/i18n.sh" 2>/dev/null || true
+            source "${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/CripertoShell/scripts/lib/i18n.sh" 2>/dev/null || true
             declare -f qs_t >/dev/null 2>&1 || qs_t() { :; }
             local app_name; app_name=$(qs_t "applets.recording.app_name")
             local title; title=$(qs_t "applets.recording.saved_title")
@@ -1175,7 +1162,7 @@ cleanup() {
 
             get_tinted_icon() {
                 local icon_name="$1"
-                local base_svg="$HOME/.config/quickshell/CripertoShell/icons/$icon_name"
+                local base_svg="${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/CripertoShell/icons/$icon_name"
                 if [ ! -f "$base_svg" ]; then
                     echo "camera-video"
                     return 0

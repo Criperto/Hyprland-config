@@ -1,7 +1,12 @@
 -- Carga colores generados por matugen (~/.cache/wal/colors-hyprland.conf) — regenerar con: hyprctl reload tras aplicar tema
 local function load_wal()
 	local c = {}
-	local f = io.open(os.getenv("HOME") .. "/.cache/wal/colors-hyprland.conf", "r")
+	local home = os.getenv("HOME") or ""
+	local xdg_cache = os.getenv("XDG_CACHE_HOME")
+	if not xdg_cache or xdg_cache == "" then
+		xdg_cache = home .. "/.cache"
+	end
+	local f = io.open(xdg_cache .. "/wal/colors-hyprland.conf", "r")
 	if not f then
 		return c
 	end
@@ -234,7 +239,7 @@ hl.animation({
 hl.animation({ leaf = "global", enabled = true, speed = 10, bezier = "default" })
 hl.animation({ leaf = "zoomFactor", enabled = true, speed = 7, bezier = "quick" })
 
-if hl.plugin.hyprglass then
+if hl.plugin and hl.plugin.hyprglass then
 	local hg = hl.plugin.hyprglass
 
 	hg.config({

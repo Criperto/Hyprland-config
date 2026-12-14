@@ -47,71 +47,131 @@ local function _load_mod(name, optional)
 	return false
 end
 
-local function _read_all(path)
-	local f = io.open(path, "r")
-	if not f then
+local function _make_layered_hook(field, key_fn, is_disabled_fn)
+	local orig = hl and hl[field] or nil
+	if type(orig) ~= "function" then
 		return nil
 	end
-	local s = f:read("*all")
-	f:close()
-	return s
+	local queue = {}
+	local idx = {}
+	hl[field] = function(...)
+		local n = select("#", ...)
+		local args = { ... }
+		local key = key_fn(...)
+		local disabled = is_disabled_fn(...)
+		local item = { n = n, args = args, disabled = disabled }
+		if key ~= nil then
+			if idx[key] then
+				queue[idx[key]] = item
+			else
+				table.insert(queue, item)
+				idx[key] = #queue
+			end
+		else
+			table.insert(queue, item)
+		end
+	end
+	return function(mod_name)
+		hl[field] = orig
+		for _, item in ipairs(queue) do
+			if not item.disabled then
+				local ok, err = pcall(orig, unpack(item.args, 1, item.n))
+				if not ok then
+					io.stderr:write("[hyprland.lua] " .. field .. " error in " .. mod_name .. ": " .. tostring(err) .. "\n")
+				end
+			end
+		end
+	end
+end
+
+local function _install_layered_hooks()
+	local flushers = {}
+	local function add(flusher)
+		if flusher then
+			table.insert(flushers, flusher)
+		end
+	end
+
+	-- Deduplica hl.window_rule y hl.layer_rule por spec.name (soporta disable = true)
+	add(_make_layered_hook(
+		"window_rule",
+		function(spec) return type(spec) == "table" and spec.name or nil end,
+		function(spec) return type(spec) == "table" and spec.disable == true end
+	))
+	add(_make_layered_hook(
+		"layer_rule",
+		function(spec) return type(spec) == "table" and spec.name or nil end,
+		function(spec) return type(spec) == "table" and spec.disable == true end
+	))
+
+	-- Deduplica hl.animation por spec.leaf y hl.curve por nombre (soporta disable = true)
+	add(_make_layered_hook(
+		"animation",
+		function(spec) return type(spec) == "table" and spec.leaf or nil end,
+		function(spec) return type(spec) == "table" and spec.disable == true end
+	))
+	add(_make_layered_hook(
+		"curve",
+		function(name)
+			if type(name) == "string" and name ~= "" then
+				return name
+			end
+			return type(name) == "table" and name.name or nil
+		end,
+		function(name, spec)
+			return (type(spec) == "table" and spec.disable == true)
+				or (type(name) == "table" and name.disable == true)
+		end
+	))
+
+	-- Deduplica hl.gesture por (fingers, direction, mod) (soporta disable = true)
+	add(_make_layered_hook(
+		"gesture",
+		function(spec)
+			if type(spec) ~= "table" then
+				return nil
+			end
+			return table.concat({
+				tostring(spec.fingers or ""),
+				tostring(spec.direction or ""),
+				tostring(spec.mod or ""),
+			}, "|")
+		end,
+		function(spec) return type(spec) == "table" and spec.disable == true end
+	))
+
+	-- Deduplica hl.bind por combo + press/release (soporta opts.disable = true o dispatcher nil/false)
+	add(_make_layered_hook(
+		"bind",
+		function(combo, _dsp, opts)
+			if type(combo) ~= "string" or combo == "" then
+				return nil
+			end
+			local norm = combo:gsub("^%s+", ""):gsub("%s+$", ""):gsub("%s*%+%s*", " + ")
+			local rel = (type(opts) == "table" and opts.release) and "release" or "press"
+			return norm .. "|" .. rel
+		end,
+		function(_combo, dsp, opts)
+			return (type(opts) == "table" and opts.disable == true) or dsp == nil or dsp == false
+		end
+	))
+
+	return function(mod_name)
+		for _, flush in ipairs(flushers) do
+			flush(mod_name)
+		end
+	end
 end
 
 -- Carga en capas: carga defaults/*.lua y superpone overrides parciales local/*.local.lua encima
 local function _load_layered(name, optional)
 	local base_path = hypr_dir .. "/defaults/" .. name .. ".lua"
 	local local_path = hypr_dir .. "/local/" .. name .. ".local.lua"
-	local local_src = _read_all(local_path)
 
-	-- Deduplica hl.gesture (misma combinación fingers/direction/mod) entre defaults y local
-	-- para evitar warnings "Gesture will be overshadowed by a previous gesture" en Hyprland 0.57+.
-	local orig_gesture = hl and hl.gesture or nil
-	local gesture_queue = {}
-	local gesture_idx = {}
-	if type(orig_gesture) == "function" then
-		hl.gesture = function(spec)
-			if type(spec) ~= "table" then
-				table.insert(gesture_queue, spec)
-				return
-			end
-			local key = table.concat({
-				tostring(spec.fingers or ""),
-				tostring(spec.direction or ""),
-				tostring(spec.mod or ""),
-			}, "|")
-			if gesture_idx[key] then
-				gesture_queue[gesture_idx[key]] = spec
-			else
-				table.insert(gesture_queue, spec)
-				gesture_idx[key] = #gesture_queue
-			end
-		end
-	end
-
+	local flush_hooks = _install_layered_hooks()
 	local base_ok = _load_file(base_path, optional)
 	local local_ok = _load_file(local_path, true)
-
-	if type(orig_gesture) == "function" then
-		hl.gesture = orig_gesture
-		local disable_ws_swipe = false
-		if local_src then
-			-- Detecta `-- hl.gesture({ ... action = "workspace" })` comentado explícitamente en local/
-			for line in local_src:gmatch("[^\r\n]+") do
-				if line:match("^%s*%-%-+%s*hl%.gesture%s*%b()") and line:match('action%s*=%s*["\']workspace["\']') then
-					disable_ws_swipe = true
-					break
-				end
-			end
-		end
-		for _, spec in ipairs(gesture_queue) do
-			if not (disable_ws_swipe and type(spec) == "table" and spec.action == "workspace") then
-				local ok, g_err = pcall(orig_gesture, spec)
-				if not ok then
-					io.stderr:write("[hyprland.lua] gesture error in " .. name .. ": " .. tostring(g_err) .. "\n")
-				end
-			end
-		end
-	end
+	flush_hooks(name)
 
 	if not base_ok and not local_ok then
 		return _load_file(hypr_dir .. "/" .. name .. ".lua", optional)
@@ -132,10 +192,22 @@ local function _ensure_default_file(dst_rel, src_rel)
 	end
 	local data = sf:read("*all")
 	sf:close()
-	local df = io.open(dst, "wb")
+	local parent = dst:match("^(.+)/[^/]+$")
+	if parent and parent ~= "" then
+		os.execute("mkdir -p '" .. parent:gsub("'", "'\\''") .. "'")
+	end
+	local tmp = dst .. ".tmp"
+	local df = io.open(tmp, "wb")
 	if df then
-		df:write(data)
+		local ok_w = df:write(data)
 		df:close()
+		if ok_w then
+			if not os.rename(tmp, dst) then
+				os.remove(tmp)
+			end
+		else
+			os.remove(tmp)
+		end
 	end
 end
 
@@ -148,7 +220,7 @@ _load_layered("env", false)
 _load_layered("perm", false)
 _load_layered("theme", false)
 _load_layered("input", false)
-_load_mod("keybinduser", false)
+_load_layered("keybinduser", false)
 _load_mod("keybindsys", false)
 _load_layered("windows", false)
 _load_layered("devices", true)

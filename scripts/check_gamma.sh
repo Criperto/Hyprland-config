@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 
-CONF_FILE="$HOME/.config/hypr/hyprsunset.conf"
+CONF_FILE="${XDG_CONFIG_HOME:-$HOME/.config}/hypr/hyprsunset.conf"
 
 if [ -f "$CONF_FILE" ]; then
     # Usar awk para revisar los valores de gamma.
     # Si algún valor es menor a 0.20 (20%), lo corrige a 1.00 (100%).
-    temp_file=$(mktemp)
+    temp_file=$(mktemp "${CONF_FILE}.XXXXXX")
     awk '
     /gamma[[:space:]]*=[[:space:]]*[0-9.]+/ {
         match($0, /[0-9.]+/)

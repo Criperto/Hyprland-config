@@ -2,11 +2,13 @@ hl.config({
 	ecosystem = {
 		no_update_news = true,
 		enforce_permissions = false,
-		no_donation_nag = true,},
+		no_donation_nag = true,
+	},
 	xwayland = {
 		use_nearest_neighbor = true,
 		force_zero_scaling = true,
-		enabled = true,},
+		enabled = true,
+	},
 	misc = {
 		disable_splash_rendering = true,
 		animate_mouse_windowdragging = false,

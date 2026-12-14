@@ -18,10 +18,10 @@ local sys_prog = {
 	powerKey = "qs-wlogout --if-running action shutdown",
 	sleepKey = "qs-wlogout --if-running action suspend",
 	wallpaperSearcher = "qs -c CripertoShell ipc call panel sidepanelWallpapers",
-	screenshot = "bash ~/.config/hypr/scripts/screenshot.sh",
-	screenshotcut = "bash ~/.config/hypr/scripts/screenshot.sh --area",
-	screenrecord = "bash ~/.config/hypr/scripts/record-toggle.sh",
-	screenrecord_region = "bash ~/.config/hypr/scripts/record-toggle.sh --region",
+	screenshot = 'bash "${XDG_CONFIG_HOME:-$HOME/.config}/hypr/scripts/screenshot.sh"',
+	screenshotcut = 'bash "${XDG_CONFIG_HOME:-$HOME/.config}/hypr/scripts/screenshot.sh" --area',
+	screenrecord = 'bash "${XDG_CONFIG_HOME:-$HOME/.config}/hypr/scripts/record-toggle.sh"',
+	screenrecord_region = 'bash "${XDG_CONFIG_HOME:-$HOME/.config}/hypr/scripts/record-toggle.sh" --region',
 	quickFileManager = "qs -c CripertoShell ipc call panel files",
 	lock = "loginctl lock-session",
 	config = "qs-menu show_config_hyprland",
@@ -165,10 +165,13 @@ end
 
 --Title: common.categories.media
 
+local _xdg_cfg = os.getenv("XDG_CONFIG_HOME")
+local _hypr_scripts = ((_xdg_cfg and _xdg_cfg ~= "") and _xdg_cfg or ((os.getenv("HOME") or "") .. "/.config")) .. "/hypr/scripts"
+
 --Name: "config.shortcuts.audio_lower"
 hl.bind(
 	"XF86AudioLowerVolume",
-	hl.dsp.exec_cmd(os.getenv("HOME") .. "/.config/hypr/scripts/audio-step.sh down"),
+	hl.dsp.exec_cmd('"' .. _hypr_scripts .. '/audio-step.sh" down'),
 	{ locked = true, repeating = true }
 )
 --Name: "config.shortcuts.audio_mute"
@@ -180,7 +183,7 @@ hl.bind(
 --Name: "config.shortcuts.audio_raise"
 hl.bind(
 	"XF86AudioRaiseVolume",
-	hl.dsp.exec_cmd(os.getenv("HOME") .. "/.config/hypr/scripts/audio-step.sh up"),
+	hl.dsp.exec_cmd('"' .. _hypr_scripts .. '/audio-step.sh" up'),
 	{ locked = true, repeating = true }
 )
 --Name: "config.shortcuts.audio_stop"
@@ -218,18 +221,19 @@ if _runtime_dir and _runtime_dir ~= "" then
 else
 	_super_state_file = "/dev/shm/qs_super_state_" .. (os.getenv("USER") or "user")
 end
+local _super_state_q = "'" .. _super_state_file:gsub("'", "'\\''") .. "'"
 
-hl.bind("Super_L", hl.dsp.exec_cmd("echo 1 > " .. _super_state_file), { non_consuming = true })
-hl.bind("Super_L", hl.dsp.exec_cmd("echo 0 > " .. _super_state_file), { release = true, non_consuming = true })
+hl.bind("Super_L", hl.dsp.exec_cmd("echo 1 > " .. _super_state_q), { non_consuming = true })
+hl.bind("Super_L", hl.dsp.exec_cmd("echo 0 > " .. _super_state_q), { release = true, non_consuming = true })
 hl.bind(
 	"SUPER + Super_L",
-	hl.dsp.exec_cmd("echo 0 > " .. _super_state_file),
+	hl.dsp.exec_cmd("echo 0 > " .. _super_state_q),
 	{ release = true, non_consuming = true }
 )
-hl.bind("Super_R", hl.dsp.exec_cmd("echo 1 > " .. _super_state_file), { non_consuming = true })
-hl.bind("Super_R", hl.dsp.exec_cmd("echo 0 > " .. _super_state_file), { release = true, non_consuming = true })
+hl.bind("Super_R", hl.dsp.exec_cmd("echo 1 > " .. _super_state_q), { non_consuming = true })
+hl.bind("Super_R", hl.dsp.exec_cmd("echo 0 > " .. _super_state_q), { release = true, non_consuming = true })
 hl.bind(
 	"SUPER + Super_R",
-	hl.dsp.exec_cmd("echo 0 > " .. _super_state_file),
+	hl.dsp.exec_cmd("echo 0 > " .. _super_state_q),
 	{ release = true, non_consuming = true }
 )

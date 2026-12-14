@@ -29,9 +29,6 @@ hl.on("hyprland.start", function()
 		hl.exec_cmd("sh -c 'uwsm finalize; systemctl --user start --no-block wayland-wm-app-daemon.service >/dev/null 2>&1 || true'")
 	end
 
-	-- Sanitizar gamma antes de iniciar hyprsunset
-	os.execute("bash ~/.config/hypr/scripts/check_gamma.sh")
-
 	-- Shell principal (CripertoShell) en session-graphical.slice
 	_spawn_managed(
 		"s",
@@ -43,12 +40,12 @@ hl.on("hyprland.start", function()
 	_spawn_managed(
 		"b",
 		"criperto-hypridle.service",
-		"sh -c 'systemctl --user is-active --quiet hypridle.service 2>/dev/null && exit 0; pkill -x hypridle 2>/dev/null || true; exec hypridle -c \"$HOME/.config/hypr/conf/hypridle.conf\"'"
+		"sh -c 'systemctl --user is-active --quiet hypridle.service 2>/dev/null && exit 0; pkill -x hypridle 2>/dev/null || true; exec hypridle -c \"${XDG_CONFIG_HOME:-$HOME/.config}/hypr/conf/hypridle.conf\"'"
 	)
 	_spawn_managed(
 		"b",
 		"criperto-hyprsunset.service",
-		"sh -c 'systemctl --user is-active --quiet hyprsunset.service 2>/dev/null && exit 0; exec hyprsunset'"
+		"sh -c 'systemctl --user is-active --quiet hyprsunset.service 2>/dev/null && exit 0; bash \"${XDG_CONFIG_HOME:-$HOME/.config}/hypr/scripts/check_gamma.sh\" >/dev/null 2>&1 || true; exec hyprsunset'"
 	)
 	_spawn_managed(
 		"b",

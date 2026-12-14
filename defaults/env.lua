@@ -49,9 +49,21 @@ end
 hl.env("TERMINAL", "kitty")
 
 -- Cursores (mantener literales simples para compatibilidad con apply-cursor-theme.sh / IconThemeState)
-hl.env("XCURSOR_THEME",    "WinSur-dark-cursors")
+local xdg_data = os.getenv("XDG_DATA_HOME")
+if not xdg_data or xdg_data == "" then
+	xdg_data = home .. "/.local/share"
+end
+local cursor_theme = _any_exists({
+	home .. "/.icons/WinSur-dark-cursors/index.theme",
+	home .. "/.icons/WinSur-dark-cursors",
+	xdg_data .. "/icons/WinSur-dark-cursors/index.theme",
+	xdg_data .. "/icons/WinSur-dark-cursors",
+	"/usr/share/icons/WinSur-dark-cursors/index.theme",
+	"/usr/share/icons/WinSur-dark-cursors",
+}) and "WinSur-dark-cursors" or "Adwaita"
+hl.env("XCURSOR_THEME",    cursor_theme)
 hl.env("XCURSOR_SIZE",     "24")
-hl.env("HYPRCURSOR_THEME", "WinSur-dark-cursors")
+hl.env("HYPRCURSOR_THEME", cursor_theme)
 hl.env("HYPRCURSOR_SIZE",  "24")
 
 -- Tema Qt
